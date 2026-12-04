@@ -8,10 +8,11 @@
   # only gen inputs; adding a `packages` output there would pull nixpkgs into the dependency graph of
   # every consumer of gen-inspect to build one picture.
   #
-  # The hub is the single input that supplies the substrate, which is what a consumer would reach for.
+  # The hub supplies the substrate, which is what a consumer would reach for; the hub carries no
+  # nixpkgs, so the picture's nixpkgs is this flake's own input.
   inputs = {
     gen.url = "github:sini/gen";
-    nixpkgs.follows = "gen/nixpkgs";
+    nixpkgs.url = "https://channels.nixos.org/nixos-unstable/nixexprs.tar.xz";
   };
 
   outputs =
@@ -25,7 +26,7 @@
       # than on a fixture. The flake form needs no such binding.
       platform = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${platform};
-      hub = gen.lib.mkGenLibs { };
+      hub = gen.lib.roster;
 
       # `../../lib` rather than the hub's roster entry: this example lives INSIDE the library and is
       # what a reader opens to see the library used, so it must exercise the working tree rather than

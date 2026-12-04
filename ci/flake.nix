@@ -62,11 +62,11 @@
         };
 
       # `examples/fleet/flake.nix` takes the hub for its substrate. Its `outputs` are applied here to
-      # a stand-in `gen.lib.mkGenLibs` built from this oracle's own inputs, so the example's flake is
+      # a stand-in `gen.lib.roster` built from this oracle's own inputs, so the example's flake is
       # evaluated against the working tree with no hub input and no cycle (den-hoag-tyu25).
       fleetFlake = (import ../examples/fleet/flake.nix).outputs {
         inherit (inputs) nixpkgs;
-        gen.lib.mkGenLibs = _: {
+        gen.lib.roster = {
           inherit
             prelude
             graph
