@@ -105,7 +105,7 @@ let
             )
           )
           (
-            scope.buildRoots {
+            scope.mkRoots {
               parentGraph =
                 if perLabel ? parent then
                   scope.overlay (scope.vertices vertices) (scope.edges parentEdges)
