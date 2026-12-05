@@ -97,7 +97,7 @@ in
   # ── THE TEXT SURFACE ──
   inherit (sql) parseSql tokenize;
   inherit (compile) compile reservedNames;
-  door = door.check;
+  checkQuery = door.check;
 
   # ── THE EXECUTOR — join, projection, ORDER BY, LIMIT; selectors carry WHERE ──
   inherit (executor) evalQuery astToSelector;

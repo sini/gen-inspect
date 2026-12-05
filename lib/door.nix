@@ -186,7 +186,7 @@ let
   #   and never mentions the construct. The construct refusal is `compile`'s and it is the only one
   #   this query should see.
   # SUBJECT LAST (den-hoag-7gp66 P2, rule 4): the query is the configuration, the IR it is checked
-  # against is the subject, so `door ast ir`, the order `compile` takes.
+  # against is the subject, so `checkQuery ast ir`, the order `compile` takes.
   check =
     ast: ir:
     let

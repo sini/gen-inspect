@@ -16,8 +16,8 @@ so an APPLIED output here would abort every hub evaluation with `attempt to call
 ```json
 [
   "astToSelector",
+  "checkQuery",
   "compile",
-  "door",
   "evalQuery",
   "fromGraph",
   "graphSubject",
@@ -37,7 +37,7 @@ so an APPLIED output here would abort every hub evaluation with `attempt to call
 the subject last). `graphSubject { kind ? "vertex"; } { nodes; perLabel; }` and `fromGraph` (the same
 two steps, materialized) are the only record-taking doors: the options step is closed, and the graph
 record is open (an extra field is admitted) but refuses `kind` by name when it is given there instead
-of the options (`ci/tests/doors.nix`). The rest are positional: `compile ast ir`, `door ast ir`,
+of the options (`ci/tests/doors.nix`). The rest are positional: `compile ast ir`, `checkQuery ast ir`,
 `evalQuery ast tables`, `select genSelect selector ir`, `astToSelector aliases expr`, `materialize subject`, `mkInspector subject`, `parseSql text`, `tokenize text` and `render.json ir`. `render.mermaid` and `render.dot` take a closed options set
 first, `render.<r> { direction?; shapeOf?; labelOf?; nest?; } ir` (`{ }` is the default picture), so
 the positional `render.<r> ir` is refused by name.

@@ -41,8 +41,8 @@ in
       expr = builtins.attrNames genInspect;
       expected = [
         "astToSelector"
+        "checkQuery"
         "compile"
-        "door"
         "evalQuery"
         "fromGraph"
         "graphSubject"
@@ -54,6 +54,19 @@ in
         "select"
         "tokenize"
       ];
+    };
+
+    # The text surface's check was `door` and is `checkQuery` (grammar P3 row 23). The old name is
+    # absent, with no alias left behind; `checkQuery` answering in the same cell is the live control.
+    test-the-old-name-door-is-absent-and-checkquery-answers = {
+      expr = {
+        door = genInspect ? door;
+        checkQuery = builtins.isFunction genInspect.checkQuery;
+      };
+      expected = {
+        door = false;
+        checkQuery = true;
+      };
     };
 
     test-an-inspector-publishes-facts-select-query-and-render = {
