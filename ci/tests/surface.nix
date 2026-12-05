@@ -69,6 +69,25 @@ in
       };
     };
 
+    # The export CALLED, not only present: a valid query against the admitted IR returns its own
+    # AST, and an unknown table is not success. The second arm is what a pass-through cannot satisfy.
+    test-checkquery-returns-a-valid-ast-and-refuses-an-unknown-table =
+      let
+        valid = genInspect.parseSql "SELECT name FROM tocsin WHERE weight = 'heavy'";
+        unknown = genInspect.parseSql "SELECT name FROM anvil";
+      in
+      {
+        expr = {
+          valid = genInspect.checkQuery valid i.facts == valid;
+          unknown =
+            (builtins.tryEval (builtins.deepSeq (genInspect.checkQuery unknown i.facts) true)).success;
+        };
+        expected = {
+          valid = true;
+          unknown = false;
+        };
+      };
+
     test-an-inspector-publishes-facts-select-query-and-render = {
       expr = builtins.attrNames i;
       expected = [
