@@ -10,10 +10,15 @@
 # formals `program` bypass `dep` (`import (src [ … ]) { … }`, so that one
 # evaluation holds one instance of each), so `dep` cannot stop them; they are supplied as stubs, and
 # the application fetches nothing.
-{ ... }:
+#
+# ★★ THE ROOT CHECKS ITS ARGUMENTS WITH ITS OWN `prelude` (`prelude.checkOptions`, unconditionally), so
+# the seam cannot leave prelude's path as a bare list: `dep` answers a real prelude for prelude's own
+# path, carrying that path as `__segs`, and every other path stays the path itself.
+{ genPrelude, ... }:
 let
+  preludeSegs = [ "gen-prelude" ];
   pathArgs = {
-    dep = segs: segs;
+    dep = segs: if segs == preludeSegs then genPrelude // { __segs = segs; } else segs;
     wire = args: args;
     program = "stub";
   };
@@ -77,8 +82,28 @@ let
   };
   refusesFetch =
     locked: !(builtins.tryEval (builtins.deepSeq (seam.fetch.locked locked) true)).success;
+  # An unknown root argument, with nothing the root may fetch. The argument set is bound, not
+  # written at the application, so `…-never-applied-to-a-literal` holds for this file too.
+  plantedArgs = {
+    prelude = genPrelude;
+    src = _: throw "entry rootPlanted: a dependency was resolved before the check";
+    bogus = 1;
+  };
+  rootPlanted = import ../.. plantedArgs;
 in
 {
+  # The seam still reads prelude's path from the formal-to-path map, through the injected `__segs`.
+  flake.tests.entry.test-the-seam-still-reads-preludes-path = {
+    expr = seam.deps.prelude.__segs;
+    expected = preludeSegs;
+  };
+
+  # An unknown argument at the root is refused catchably.
+  flake.tests.entry.test-an-unknown-root-argument-is-caught = {
+    expr = !(builtins.tryEval (builtins.deepSeq rootPlanted true)).success;
+    expected = true;
+  };
+
   # ★★★ C1: `src` TAKES THE FIXED-OUTPUT RULE, AND `builtins.fetchTree` IS GONE FROM `default.nix`.
   # Upstream Nix's `fetchTree` of a locked `github` node looks its revision up in the git tarball
   # cache per process even when the store path is valid; `fetchTarball` keyed on the node's `narHash`
