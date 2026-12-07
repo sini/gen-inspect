@@ -185,7 +185,7 @@ let
   #   "unknown name 'src'; known: ", which tells a reader to check the spelling of a correct column
   #   and never mentions the construct. The construct refusal is `compile`'s and it is the only one
   #   this query should see.
-  # SUBJECT LAST (den-hoag-7gp66 P2, rule 4): the query is the configuration, the IR it is checked
+  # SUBJECT LAST: the query is the configuration, the IR it is checked
   # against is the subject, so `checkQuery ast ir`, the order `compile` takes.
   check =
     ast: ir:

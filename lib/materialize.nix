@@ -41,7 +41,7 @@ let
       e.dst
     ];
 
-  # ── LIFT — a materialized graph into an EVALUATED SCOPE (den-hoag-gayc U2c) ──
+  # ── LIFT — a materialized graph into an EVALUATED SCOPE ──
   # The one structure gen-scope's resolution calculus walks. `lift perLabel ids` takes `perLabel`, an
   # attrset of ACCESSORS (label -> id -> [targets]), and `ids`, the node set. The scope is
   # gen-authored, so its nodes declare `marks = _: _: [ ]`: nothing is withheld. A letter `l` becomes
@@ -195,7 +195,7 @@ let
       # collapses agreeing heads into one edge, so one key may carry several heads, and its
       # derivations are all of theirs. `reached ⊆ candidates`, so every reached key has a head here.
       # Each declaration record through gen-program's door: its defaulted fields as the options
-      # step, then `relata` and `head` (den-hoag-7gp66 P2).
+      # step, then `relata` and `head`.
       normalized = map (
         d:
         program.declaration (removeAttrs d [
@@ -457,7 +457,7 @@ let
   # rather than a shape probe so that `materialize`'s missing-field refusal stays NAMED: a probe
   # would silently accept a graph as a scope and answer about an empty program.
   #
-  # OPTIONS FIRST, THEN THE GRAPH (den-hoag-7gp66 P2, rules 2 and 3): `graphSubject { kind?; }
+  # OPTIONS FIRST, THEN THE GRAPH: `graphSubject { kind?; }
   # { nodes; perLabel; }`. The one optional field leaves for a closed options set, refused by name and
   # catchably at `graphSubject opts`'s own WHNF. `nodes` and `perLabel` together ARE the graph — an
   # accessor record (rule 3, owner-ruled "extend") — so they stay one open operand, its own door: a

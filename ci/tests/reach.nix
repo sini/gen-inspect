@@ -125,7 +125,7 @@ in
     };
 
     # The lifted scope's node set is the IR's: every edge endpoint here is a registered node.
-    # THE FACADE IS GONE (den-hoag-gayc U2d). The lifted scope carried the IR's `nodes` and a
+    # THE FACADE IS GONE. The lifted scope carried the IR's `nodes` and a
     # `labeledEdges` accessor beside it for gen-demo's pre-migration readers; it carries neither now,
     # so a reader of the gen-graph record shape fails at the read rather than being served.
     test-the-lifted-scope-carries-no-labeled-record = {

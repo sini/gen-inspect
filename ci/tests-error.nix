@@ -31,7 +31,7 @@ let
   exactly = msg: "^" + genPrelude.escapeRegex msg + "$";
   contains = msg: genPrelude.escapeRegex msg;
   # gen-prelude's refusal text, composed with this library's own literal door, field and accepted
-  # set (den-hoag-7jltk): every assertion kept, none of gen-prelude's wording copied.
+  # set: every assertion kept, none of gen-prelude's wording copied.
   inherit (genPrelude) refusals;
 
   q = admitted.inspector.query;
@@ -113,7 +113,7 @@ let
   };
 
   # ── THE FIXTURE FOR THE PROMOTED HEAD ──
-  # A bodied labelled edge and a promoted head under one guard (gen-program's `promote`, den-hoag-2quxu):
+  # A bodied labelled edge and a promoted head under one guard (gen-program's `promote`):
   # both included. The promoted head is a node only the caller's mint can give an identity, so the
   # subject carries the mint's output as `minted`, and every mint that is not exactly the included
   # promoted heads, well-formed, is refused by name. The live control of every mint door is the
@@ -626,7 +626,7 @@ in
       expectedError.msg = exactly "gen-inspect: not an evaluated scope; missing field(s): model, minted";
     };
 
-    # ── DOOR-CHECKS (den-hoag-7gp66 P2): `graphSubject`'s three named, catchable refusals, verbatim ──
+    # ── DOOR-CHECKS: `graphSubject`'s three named, catchable refusals, verbatim ──
     # `./tests/doors.nix` already proves each one is CATCHABLE at its own step's application; these
     # pin WHICH message fired and that it names the door first (R6), matching this file's own idiom.
     test-graphsubject-missing-required-field-names-the-door = {

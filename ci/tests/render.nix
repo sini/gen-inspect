@@ -401,7 +401,7 @@ in
       ];
     };
 
-    # ── THE HANDLE AND THE LABEL (den-hoag-0w06f) — the picture reads back as the IR's graph ──
+    # ── THE HANDLE AND THE LABEL — the picture reads back as the IR's graph ──
     test-mermaid-handles-are-injective = {
       expr =
         let

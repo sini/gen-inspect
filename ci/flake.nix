@@ -12,7 +12,7 @@
     # gen library's input except gen-demo and demos/examples). The four members the root flake
     # declares, with its `follows`; `gen-program` serves the library's program route and the fixture.
     # The entry-path agreement cell that once needed the hub is the hub's own property and lives in
-    # its ci as `hub-entry-agreement` (den-hoag-mxbv4).
+    # its ci as `hub-entry-agreement`.
     gen-prelude.url = "github:sini/gen-prelude";
     gen-graph.url = "github:sini/gen-graph";
     gen-graph.inputs.gen-prelude.follows = "gen-prelude";
@@ -63,7 +63,7 @@
 
       # `examples/fleet/flake.nix` takes the hub for its substrate. Its `outputs` are applied here to
       # a stand-in `gen.lib.roster` built from this oracle's own inputs, so the example's flake is
-      # evaluated against the working tree with no hub input and no cycle (den-hoag-tyu25).
+      # evaluated against the working tree with no hub input and no cycle.
       fleetFlake = (import ../examples/fleet/flake.nix).outputs {
         inherit (inputs) nixpkgs;
         gen.lib.roster = {

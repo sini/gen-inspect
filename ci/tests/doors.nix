@@ -1,4 +1,4 @@
-# THE DOORS (den-hoag-7gp66 P2 — `prelude.door`, R7 argument structure / R5 field closure) — every
+# THE DOORS (`prelude.door`, R7 argument structure / R5 field closure) — every
 # published step of gen-inspect that takes a RECORD catches its own violations, at its own
 # application, catchably.
 #

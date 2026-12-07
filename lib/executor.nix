@@ -440,7 +440,7 @@ let
     in
     evalQuery ast fleet;
 
-  # Evaluate a parsed AST against fleet data. SUBJECT LAST (den-hoag-7gp66 P2, rule 4): the AST is
+  # Evaluate a parsed AST against fleet data. SUBJECT LAST: the AST is
   # the configuration, the table map it runs over is the subject, so `evalQuery ast fleet`.
   evalQuery =
     ast: fleet:
