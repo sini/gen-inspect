@@ -2,10 +2,10 @@
 # published step of gen-inspect that takes a RECORD catches its own violations, at its own
 # application, catchably.
 #
-# `graphSubject { kind?; } { nodes; perLabel; }` and `fromGraph`, the same two steps with `materialize`
+# `graphSubject { kind?; } { nodes; perLabel; }` and `fromGraph`, the same two steps with `materializeIr`
 # behind them, are the library's only record-taking doors (census by reading every exported module's
-# every argument position: `materialize` takes the subject record and refuses its own missing fields by
-# name; `select`, `parseSql`/`tokenize`, `compile`, `checkQuery`, `evalQuery`/`astToSelector`, `json` and
+# every argument position: `materializeIr` takes the subject record and refuses its own missing fields by
+# name; `selectIr`, `parseSql`/`tokenize`, `compile`, `checkQuery`, `evalQuery`/`astToSelector`, `json` and
 # `mkInspector` are positional; `mermaid` and `dot` take a closed options step first). The options step is closed; the graph record behind it
 # is an accessor record (rule 3), open, and guarded against its options step (`optionsStep`), so
 # `kind` given on the record is refused by name rather than silently dropped (G10).

@@ -62,7 +62,7 @@ let
     complete = true;
     interpretation = [ ];
   };
-  strayIr = genInspect.materialize {
+  strayIr = genInspect.materializeIr {
     register.tocsin.bourdon = { };
     relations.housed.bourdon = [ ];
     declarations = strayDeclarations;
@@ -93,7 +93,7 @@ let
       ];
     }
   ];
-  cycleIr = genInspect.materialize {
+  cycleIr = genInspect.materializeIr {
     register.v = {
       a = { };
       b = { };
@@ -203,7 +203,7 @@ let
       },
       minted,
     }:
-    genInspect.materialize {
+    genInspect.materializeIr {
       inherit register minted;
       relations = { };
       declarations = promotingDeclarations promoted;
@@ -211,7 +211,7 @@ let
     };
   withNode = n: promotingMinted // { nodes."seam:a:b" = n; };
   realNode = promotingMinted.nodes."seam:a:b";
-  # Under `tryEval`, so a refuse-everything materialize reds every mint door with `assertion failed`
+  # Under `tryEval`, so a refuse-everything `materializeIr` reds every mint door with `assertion failed`
   # instead of matching its pinned message.
   mintControl =
     let
@@ -266,7 +266,7 @@ let
       label = "reach";
     }
   ];
-  solveRecordIr = genInspect.materialize {
+  solveRecordIr = genInspect.materializeIr {
     register.v = {
       a = { };
       b = { };

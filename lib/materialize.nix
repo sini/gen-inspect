@@ -1,6 +1,6 @@
 # THE IR CONTRACT, AND ITS ONE CONSTRUCTION.
 #
-# Between `materialize` and everything downstream sits ONE named contract. Renderers read the IR and
+# Between `materializeIr` and everything downstream sits ONE named contract. Renderers read the IR and
 # never the scope; a query's result IS an IR, so filters are the selector algebra rather than an
 # ad-hoc filter set. The shape is the design's §2.2, transcribed:
 #
@@ -155,7 +155,7 @@ let
       fired = firedTuple r;
     }) (builtins.filter (r: r.head == atom && keep r && firesUnder r) rules);
 
-  materialize =
+  materializeIr =
     subject:
     let
       missing = builtins.filter (f: !(subject ? ${f})) [
@@ -454,7 +454,7 @@ let
 
   # ── THE DEGENERATE CASE, THROUGH AN EXPLICIT WRAPPER ──
   # Any gen-graph labeled value is a subject with no rule half. It arrives through a wrapper
-  # rather than a shape probe so that `materialize`'s missing-field refusal stays NAMED: a probe
+  # rather than a shape probe so that `materializeIr`'s missing-field refusal stays NAMED: a probe
   # would silently accept a graph as a scope and answer about an empty program.
   #
   # OPTIONS FIRST, THEN THE GRAPH: `graphSubject { kind?; }
@@ -480,7 +480,7 @@ let
   };
   graphRecord = lib.door graphRecordSpec;
   # `fromGraphWith k` is the same two steps with `k` applied to the subject: `fromGraph` is
-  # `materialize` through it (and the inspector's `checked` through it), so its options and its
+  # `materializeIr` through it (and the inspector's `checked` through it), so its options and its
   # record are refused exactly as `graphSubject`'s are.
   fromGraphWith = k: graphSubjectOptions (o: graphRecord (r: k (graphSubjectCore o r)));
   graphSubject = fromGraphWith (subject: subject);
@@ -510,12 +510,12 @@ let
 in
 {
   inherit
-    materialize
+    materializeIr
     graphSubject
     keyOf
     witnesses
     lift
     ;
   inherit fromGraphWith;
-  fromGraph = fromGraphWith materialize;
+  fromGraph = fromGraphWith materializeIr;
 }

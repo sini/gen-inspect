@@ -44,7 +44,7 @@ from *"the rule produced nothing"*.
 
 ## The IR contract
 
-Between `materialize` and everything downstream sits ONE named contract. **Renderers read the IR and
+Between `materializeIr` and everything downstream sits ONE named contract. **Renderers read the IR and
 never the scope**, and **a query's result IS an IR**, so filters are the selector algebra rather
 than an ad-hoc filter set.
 
@@ -76,7 +76,7 @@ the well-founded model leaves **undefined** is refused rather than dropped.
 subject carries the mint's output as `minted` (gen-scope `mintStrata`'s `{ nodes; edges; }`,
 projected to the included promoted heads) and this library mints nothing. Each minted node joins
 `nodes` by its kind and its edges join `edges` with a `rule` origin. `minted` is required, empty when
-nothing is promoted, and `materialize` refuses it by name, listing every fault, unless its nodes are
+nothing is promoted, and `materializeIr` refuses it by name, listing every fault, unless its nodes are
 exactly the included promoted heads, none already registered, each with a non-empty string `identity`
 and its promotion's `kind`, with edges exactly its promotion's relata and no edge from anything else
 (`tests-error.nix`, Doors 12–17). **That is a shape door, not a check of where the identity came

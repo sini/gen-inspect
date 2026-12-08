@@ -26,11 +26,11 @@
 }:
 let
   # The pipeline of §2.4, left to right, with nothing between the stages:
-  #   scope → materialize → IR → select | (parse → door → compile → executor) → IR′ → render
+  #   scope → materializeIr → IR → select | (parse → door → compile → executor) → IR′ → render
   mkInspector =
     subject:
     let
-      facts = materialize.materialize subject;
+      facts = materialize.materializeIr subject;
     in
     {
       inherit facts;
@@ -53,7 +53,7 @@ let
       # is a VALUE built from gen-select's constructors, so there is no name to mistype and nothing
       # for a known-set comparison to do. Its result is an IR′, which is why it composes with
       # `render` and with itself.
-      select = selector: selecting.select genSelect selector facts;
+      select = selector: selecting.selectIr genSelect selector facts;
 
       # The AST, for a caller that wants the parse without the run.
       parse = sql.parseSql;
@@ -63,7 +63,7 @@ let
       };
     };
 
-  # The refusal is `materialize`'s and it is reached here by FORCING the subject's field check — a
+  # The refusal is `materializeIr`'s and it is reached here by FORCING the subject's field check — a
   # non-scope must fail at `mkInspector`, not at whichever attribute a consumer happens to read
   # first. `facts.labels` is the cheapest field that cannot be produced without the whole subject.
   checked =
@@ -77,6 +77,6 @@ in
   mkInspector = checked;
   # The degenerate case, through the explicit wrapper rather than a shape probe: a probe would
   # silently accept a graph as a scope and answer about an empty program, so the missing-field
-  # refusal that `materialize` raises stays NAMED for everything that is neither.
+  # refusal that `materializeIr` raises stays NAMED for everything that is neither.
   fromGraph = materialize.fromGraphWith checked;
 }
