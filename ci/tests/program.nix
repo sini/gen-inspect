@@ -31,7 +31,7 @@ let
 
   reachesOf =
     insp: via: src:
-    dsts (insp.query "SELECT dst FROM reaches WHERE src = '${src}' AND via = '${via}'");
+    dsts (insp.show "SELECT dst FROM reaches WHERE src = '${src}' AND via = '${via}'");
 
   walk =
     facts: via: src:
@@ -60,7 +60,7 @@ let
     sort (
       genPrelude.unique (
         [ src ]
-        ++ builtins.concatMap (i: builtins.concatMap builtins.attrValues (insp.query (chain via src i))) (
+        ++ builtins.concatMap (i: builtins.concatMap builtins.attrValues (insp.show (chain via src i))) (
           genPrelude.genList (n: n + 1) k
         )
       )
@@ -209,7 +209,7 @@ let
   };
 
   i = admitted.inspector;
-  whyRows = i.query "SELECT src, dst, why FROM reaches WHERE src = 'hemony' AND via = '*'";
+  whyRows = i.show "SELECT src, dst, why FROM reaches WHERE src = 'hemony' AND via = '*'";
   whyOf = dst: (builtins.head (builtins.filter (r: r.dst == dst) whyRows)).why;
 
   # ── C-1: THE UNPRUNED ARM ──
@@ -226,7 +226,7 @@ let
             r.dst
           ];
           value = r;
-        }) (i.query "SELECT src, dst, via FROM reaches")
+        }) (i.show "SELECT src, dst, via FROM reaches")
       );
     in
     genInspect.evalQuery (genInspect.parseSql text) (i.facts.tables // { reaches = full; });
@@ -238,12 +238,12 @@ in
     # ── C1 ──
     test-c1-recursion-answers-in-both-states = {
       expr = {
-        admitted = dsts (i.query "SELECT dst FROM reaches WHERE src = 'hemony' AND via = '*' ORDER BY dst");
+        admitted = dsts (i.show "SELECT dst FROM reaches WHERE src = 'hemony' AND via = '*' ORDER BY dst");
         withdrawn = dsts (
-          withdrawn.inspector.query "SELECT dst FROM reaches WHERE src = 'hemony' AND via = '*' ORDER BY dst"
+          withdrawn.inspector.show "SELECT dst FROM reaches WHERE src = 'hemony' AND via = '*' ORDER BY dst"
         );
         # The control, same run: a non-recursive query over the same IR.
-        control = i.query "SELECT src, dst FROM edge WHERE label = 'rings'";
+        control = i.show "SELECT src, dst FROM edge WHERE label = 'rings'";
       };
       expected = {
         admitted = [
@@ -268,7 +268,7 @@ in
     };
 
     test-c1-reaches-joins-like-any-table = {
-      expr = i.query "SELECT t.name, t.weight FROM reaches r JOIN tocsin t ON r.dst = t.name WHERE r.src = 'hemony' AND r.via = '*'";
+      expr = i.show "SELECT t.name, t.weight FROM reaches r JOIN tocsin t ON r.dst = t.name WHERE r.src = 'hemony' AND r.via = '*'";
       expected = [
         {
           name = "bourdon";
@@ -410,7 +410,7 @@ in
           n = builtins.length atoms;
           allKeyed = builtins.all (a: i.facts.origins ? ${a}) atoms;
           rings = (i.why (key "rings" "hemony" "bourdon")).kind;
-          column = map (r: r.why) (i.query "SELECT why FROM edge WHERE label = 'rings'");
+          column = map (r: r.why) (i.show "SELECT why FROM edge WHERE label = 'rings'");
         };
       expected = {
         n = 6;
@@ -423,7 +423,7 @@ in
     # ── C-1: PUSHDOWN PARITY, pruned = unpruned, with the values pinned ──
     test-c-1-a-self-join-of-reaches-is-grounded-per-occurrence = {
       expr = {
-        pruned = i.query selfJoin;
+        pruned = i.show selfJoin;
         unpruned = unpruned selfJoin;
       };
       expected = {
@@ -442,7 +442,7 @@ in
     # an ambiguous column never reaches an answer.
     test-c-1-an-unqualified-column-another-item-carries-is-refused-pruned-or-not = {
       expr = {
-        pruned = !(builtins.tryEval (builtins.deepSeq (i.query unqualified) null)).success;
+        pruned = !(builtins.tryEval (builtins.deepSeq (i.show unqualified) null)).success;
         unpruned = !(builtins.tryEval (builtins.deepSeq (unpruned unqualified) null)).success;
       };
       expected = {
@@ -479,13 +479,13 @@ in
     # ── C7: THE gen-demo C25 SHAPE ──
     test-c7-recursion-adds-the-second-hop-over-c25 = {
       expr = {
-        E = dsts (c25.query "SELECT dst FROM reaches WHERE src = 'pewter' AND via = 'tacks' ORDER BY dst");
+        E = dsts (c25.show "SELECT dst FROM reaches WHERE src = 'pewter' AND via = 'tacks' ORDER BY dst");
         G = walk c25.facts "tacks" "pewter";
         edgeOnly = map (r: r.dst) (
-          c25.query "SELECT dst FROM edge WHERE src = 'pewter' AND label = 'tacks'"
+          c25.show "SELECT dst FROM edge WHERE src = 'pewter' AND label = 'tacks'"
         );
         failleFromOthers = builtins.filter (r: r.dst == "faille" && r.src != "faille") (
-          c25.query "SELECT src, dst FROM reaches WHERE via = '*'"
+          c25.show "SELECT src, dst FROM reaches WHERE via = '*'"
         );
         damaskWhy = map (d: d.rule.pos) (c25.why (atom "tacks" "pewter" "damask")).derivations;
       };

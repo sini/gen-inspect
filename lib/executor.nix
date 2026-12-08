@@ -69,6 +69,66 @@ let
       fleet.${kind} or { }
     );
 
+  # ── WHY-PROVENANCE, Irr(K_Why) OVER TupleLoc KEYS ──
+  # A key is a STRUCTURED attrset, never a joined string: a node is `{ kind; id; }` and an edge
+  # `{ edge = label; from = src; to = dst; }`. A witness set is its keys sorted and deduplicated by
+  # `toJSON`; a witness is an antichain under ⊆ (Min) of witness sets, sorted by `toJSON` of each.
+  # `0 = [ ]`, `1 = [ [ ] ]`, `x + y = Min(x ∪ y)` and `x · y = Min(x ⊎ y)` (Cheney, Chiticariu & Tan
+  # 2009 §5). Equality is `==` on this form.
+  keySet = s: builtins.listToAttrs (map (k: lib.nameValuePair (builtins.toJSON k) null) s);
+  canonWitness =
+    w:
+    let
+      sets = builtins.attrValues (
+        builtins.listToAttrs (
+          map (
+            s:
+            let
+              c = builtins.attrValues (builtins.listToAttrs (map (k: lib.nameValuePair (builtins.toJSON k) k) s));
+            in
+            lib.nameValuePair (builtins.toJSON c) c
+          ) w
+        )
+      );
+      subsetOf =
+        a: b:
+        let
+          bs = keySet b;
+        in
+        builtins.all (k: bs ? ${builtins.toJSON k}) a;
+    in
+    builtins.filter (
+      s: !(builtins.any (o: builtins.length o < builtins.length s && subsetOf o s) sets)
+    ) sets;
+  plus = x: y: canonWitness (x ++ y);
+  times = x: y: canonWitness (builtins.concatMap (a: map (b: a ++ b) y) x);
+
+  # A row's base annotation: a `reaches` relation's is the engine's (`anns`, keyed by table then row
+  # name); an `edge` row's is its edge key; a node table's row is the node it projects.
+  annOf =
+    anns: table: name: row:
+    if anns ? ${table} then
+      anns.${table}.${name}
+    else if table == "edge" then
+      [
+        [
+          {
+            edge = row.label;
+            from = row.src;
+            to = row.dst;
+          }
+        ]
+      ]
+    else
+      [
+        [
+          {
+            inherit (row) kind;
+            id = row.name;
+          }
+        ]
+      ];
+
   # Resolve a field value from a row, handling ref instances (extract .name)
   getField =
     row: fieldName:
@@ -246,7 +306,7 @@ let
 
   # Resolve a JOIN: for each row in leftRows, find matching rows in the joined kind
   resolveJoin =
-    fleet: join: leftRows: leftAliases:
+    anns: fleet: join: leftRows: leftAliases:
     let
       joinKind = resolveKind join.kind;
       joinRows = getRows fleet joinKind;
@@ -255,7 +315,7 @@ let
       # The ON condition tells us which field on the join table matches which field on the left
       # e.g., ON svc.server = s.name means: joinRow.server == leftRow.name
       matchRows =
-        leftRow: leftAlias:
+        leftAnn: leftRow: leftAlias:
         let
           # Build alias map for value resolution
           rowAliases = leftAlias // {
@@ -280,24 +340,31 @@ let
           if join.isLeft then
             # LEFT JOIN: include row with nulls for joined fields
             [
-              {
-                row = leftRow;
-                aliases = rowAliases // {
-                  ${joinAlias} = { };
-                };
-              }
+              (
+                {
+                  row = leftRow;
+                  aliases = rowAliases // {
+                    ${joinAlias} = { };
+                  };
+                }
+                // (if anns == null then { } else { ann = leftAnn; })
+              )
             ]
           else
             [ ]
         else
-          lib.mapAttrsToList (_: joinRow: {
-            row = leftRow // joinRow;
-            aliases = rowAliases // {
-              ${joinAlias} = joinRow;
-            };
-          }) matching;
+          lib.mapAttrsToList (
+            joinName: joinRow:
+            {
+              row = leftRow // joinRow;
+              aliases = rowAliases // {
+                ${joinAlias} = joinRow;
+              };
+            }
+            // (if anns == null then { } else { ann = times leftAnn (annOf anns joinKind joinName joinRow); })
+          ) matching;
     in
-    builtins.concatMap (item: matchRows item.row item.aliases) leftRows;
+    builtins.concatMap (item: matchRows (item.ann or null) item.row item.aliases) leftRows;
 
   # Project selected columns from a row
   projectRow =
@@ -440,10 +507,10 @@ let
     in
     evalQuery ast fleet;
 
-  # Evaluate a parsed AST against fleet data. SUBJECT LAST: the AST is
-  # the configuration, the table map it runs over is the subject, so `evalQuery ast fleet`.
-  evalQuery =
-    ast: fleet:
+  # THE FOLD BOTH ENTRIES SHARE: FROM, JOIN and WHERE. With `anns` a set, every item carries its
+  # annotation `ann`; `anns = null` is the display path, whose items carry none (spec §2.4).
+  rowsOf =
+    anns: ast: fleet:
     let
       # FROM clause
       fromKind = resolveKind ast.from.kind;
@@ -451,27 +518,40 @@ let
       fromAlias = qualifierOf ast.from;
 
       # Build initial row set with alias tracking
-      initialRows = lib.mapAttrsToList (_: row: {
-        inherit row;
-        aliases = {
-          ${fromAlias} = row;
-        };
-      }) fromRows;
+      initialRows = lib.mapAttrsToList (
+        name: row:
+        {
+          inherit row;
+          aliases = {
+            ${fromAlias} = row;
+          };
+        }
+        // (if anns == null then { } else { ann = annOf anns fromKind name row; })
+      ) fromRows;
 
       # Apply JOINs sequentially
       joinedRows = builtins.foldl' (
-        rows: join: resolveJoin fleet join rows (builtins.head rows).aliases or { }
+        rows: join: resolveJoin anns fleet join rows (builtins.head rows).aliases or { }
       ) initialRows ast.joins;
+    in
+    # Apply WHERE filter via gen-select selector. P(t) reads only the row, so it is 0 or 1 and the
+    # annotation passes through unchanged (Green, Karvounarakis & Tannen 2007, `(σ_P R)(t) = R(t)·P(t)`).
+    builtins.filter (
+      item:
+      let
+        selector = astToSelector item.aliases ast.where;
+        ctx = mkRowContext item.row;
+      in
+      genSelect.matches selector "row" ctx
+    ) joinedRows;
 
-      # Apply WHERE filter via gen-select selector
-      filteredRows = builtins.filter (
-        item:
-        let
-          selector = astToSelector item.aliases ast.where;
-          ctx = mkRowContext item.row;
-        in
-        genSelect.matches selector "row" ctx
-      ) joinedRows;
+  # Evaluate a parsed AST against fleet data. SUBJECT LAST: the AST is
+  # the configuration, the table map it runs over is the subject, so `evalQuery ast fleet`. This is
+  # the DISPLAY entry: ORDER BY, LIMIT and LEFT JOIN, rows as a list, no witness.
+  evalQuery =
+    ast: fleet:
+    let
+      filteredRows = rowsOf null ast fleet;
 
       # ORDER BY sorts the rows the query ranges over, by the column it names (qualifier honoured,
       # projected or not); a null column sorts as "".
@@ -497,11 +577,123 @@ let
     in
     builtins.deepSeq (ambiguityRefusals fleet ast) limitedRows;
 
+  # ── THE WITNESS-BEARING ENTRY ──
+  # SPJRU only (Cheney, Chiticariu & Tan 2009 Prop 5.7). Each output row is one DISTINCT projected
+  # tuple, `{ <cols>; witness; }`, whose witness is the sum over the items that project to it.
+  # ORDER BY and LIMIT are outside SPJRU, and a LEFT JOIN's padded row exists because a match is
+  # ABSENT, which is non-monotone; each is refused by name and sent to `i.show`.
+  #
+  # `witness` is LAZY: grouping reads the selected columns only, so a caller who never forces it never
+  # computes it. Forcing it is potentially exponential in the instance (CCT09 §2, "potentially
+  # exponentially large").
+  #
+  # `anns` is the `reaches` relations' annotations, keyed as the tables are; every other table's rows
+  # are annotated by their own key.
+  evalWitnessed =
+    anns: ast: tables:
+    let
+      refuse =
+        construct: reason:
+        throw "gen-inspect: ${construct} is refused by the witness-bearing query (`i.query`): ${reason}. Use `i.show` for the display without witnesses";
+      leftJoins = builtins.filter (j: j.isLeft) ast.joins;
+      projected = map (item: {
+        proj = projectRow item.aliases item.row ast.select;
+        inherit (item) ann;
+      }) (rowsOf anns ast tables);
+      functions = builtins.concatMap (
+        x: builtins.filter (c: builtins.isFunction x.proj.${c}) (builtins.attrNames x.proj)
+      ) projected;
+      groups = builtins.groupBy (x: builtins.toJSON x.proj) projected;
+      rows = map (
+        g:
+        (builtins.head g).proj
+        // {
+          witness = builtins.foldl' plus [ ] (map (x: x.ann) g);
+        }
+      ) (builtins.attrValues groups);
+    in
+    # A NAME is refused before a CONSTRUCT, the order `door` and `compile` keep: an ambiguous column
+    # is the same refusal on both entries, whatever clause carries it.
+    builtins.deepSeq (ambiguityRefusals tables ast) (
+      if leftJoins != [ ] then
+        refuse "LEFT JOIN" "a padded row exists because a match is absent, which is non-monotone, so it has no why-provenance"
+      else if ast.orderBy != null then
+        refuse "ORDER BY" "an order is outside SPJRU, whose answer is a set"
+      else if ast.limit != null then
+        refuse "LIMIT" "a limit is outside SPJRU, whose answer is a set"
+      else if functions != [ ] then
+        throw "gen-inspect: the projected column '${builtins.head functions}' holds a function, and a function has no equality, so rows that carry one cannot be merged into a set"
+      else
+        builtins.sort rowLessThan rows
+    );
+
+  # ── THE CANONICAL ROW ORDER ──
+  # The selected columns in `attrNames` order; per value, rank null < bool < int < float < string <
+  # path < list < set, then the value within a rank (a list or set by `toJSON`).
+  rankOf =
+    v:
+    if v == null then
+      0
+    else if builtins.isBool v then
+      1
+    else if builtins.isInt v then
+      2
+    else if builtins.isFloat v then
+      3
+    else if builtins.isString v then
+      4
+    else if builtins.isPath v then
+      5
+    else if builtins.isList v then
+      6
+    else
+      7;
+  valueLessThan =
+    a: b:
+    let
+      ra = rankOf a;
+      rb = rankOf b;
+    in
+    if ra != rb then
+      ra < rb
+    else if ra == 0 then
+      false
+    else if ra == 1 then
+      !a && b
+    else if ra >= 6 then
+      builtins.toJSON a < builtins.toJSON b
+    else
+      a < b;
+  rowLessThan =
+    a: b:
+    let
+      cols = builtins.filter (c: c != "witness") (builtins.attrNames (a // b));
+      go =
+        cs:
+        if cs == [ ] then
+          false
+        else
+          let
+            c = builtins.head cs;
+            x = a.${c} or null;
+            y = b.${c} or null;
+          in
+          if valueLessThan x y then
+            true
+          else if valueLessThan y x then
+            false
+          else
+            go (builtins.tail cs);
+    in
+    go cols;
+
 in
 {
   inherit
     query
     evalQuery
+    evalWitnessed
+    canonWitness
     astToSelector
     mkRowContext
     resolveKind

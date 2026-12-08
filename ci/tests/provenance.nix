@@ -1,0 +1,508 @@
+# PROVENANCE THROUGH A COMPILED QUERY.
+#
+# `i.query` answers SPJRU with minimal why-provenance, Irr(K_Why) (Cheney, Chiticariu & Tan 2009
+# Prop 5.7): one row per distinct projected tuple, carrying `witness`, the minimal sets of IR node
+# and edge keys under which the row holds. `i.show` is the display entry and carries no witness;
+# `i.kept` is the IR′ the answer needs. Keys: a node is `{ kind; id; }`, an edge
+# `{ edge = label; from = src; to = dst; }`. The refusals (LEFT JOIN, ORDER BY, LIMIT, two kinds) are
+# asserted by message in `ci/tests-error.nix`; the cells here are their live controls.
+#
+# Every fixture is a subject whose edges are DATA, so an edge whose source is no registered node is
+# kept: F2's `q` and F6's `a b c d` are endpoints only.
+{ genInspect, genScope, ... }:
+let
+  subjectOf = nodes: edges: {
+    register.vertex = builtins.listToAttrs (
+      map (n: {
+        name = n;
+        value = { };
+      }) nodes
+    );
+    relations = builtins.foldl' (
+      acc: e:
+      let
+        l = builtins.elemAt e 0;
+        s = builtins.elemAt e 1;
+      in
+      acc
+      // {
+        ${l} = (acc.${l} or { }) // {
+          ${s} = ((acc.${l} or { }).${s} or [ ]) ++ [ (builtins.elemAt e 2) ];
+        };
+      }
+    ) { } edges;
+    declarations = [ ];
+    model.verdict = _: "false";
+    minted = {
+      nodes = { };
+      edges = [ ];
+    };
+  };
+  inspect = nodes: edges: genInspect.mkInspector (subjectOf nodes edges);
+  e = l: s: d: {
+    edge = l;
+    from = s;
+    to = d;
+  };
+  v = id: {
+    kind = "vertex";
+    inherit id;
+  };
+  strip = map (r: removeAttrs r [ "witness" ]);
+  witnessOf =
+    rows: s: d:
+    map (r: r.witness) (builtins.filter (r: r.src == s && r.dst == d) rows);
+
+  # F1: a → b, then b → c and b → d, three labels.
+  f1 =
+    inspect
+      [ "a" "b" "c" "d" ]
+      [
+        [
+          "l"
+          "a"
+          "b"
+        ]
+        [
+          "m"
+          "b"
+          "c"
+        ]
+        [
+          "n"
+          "b"
+          "d"
+        ]
+      ];
+  # F2: s → q with q unregistered; z isolated.
+  f2 =
+    inspect
+      [ "s" "z" ]
+      [
+        [
+          "l"
+          "s"
+          "q"
+        ]
+      ];
+  # F3: a cycle a → b → a beside two paths s → d.
+  f3 =
+    inspect
+      [ "a" "b" "d" "s" ]
+      [
+        [
+          "e"
+          "s"
+          "a"
+        ]
+        [
+          "e"
+          "s"
+          "d"
+        ]
+        [
+          "e"
+          "a"
+          "b"
+        ]
+        [
+          "e"
+          "a"
+          "d"
+        ]
+        [
+          "e"
+          "b"
+          "a"
+        ]
+      ];
+  # F6: two labels; b and c are touched only by `m` edges, so only an unfiltered base names them.
+  f6 =
+    inspect
+      [ "s" "z" ]
+      [
+        [
+          "l"
+          "s"
+          "a"
+        ]
+        [
+          "m"
+          "s"
+          "b"
+        ]
+        [
+          "m"
+          "c"
+          "s"
+        ]
+        [
+          "l"
+          "a"
+          "d"
+        ]
+      ];
+  # C9: a chain of k diamonds v_i → x_i, y_i → v_{i+1}; v_0 reaches v_k by 2^k simple paths.
+  chain =
+    k:
+    let
+      r = builtins.genList (i: i) k;
+      vx = i: "v${toString i}";
+    in
+    inspect
+      (
+        map vx (builtins.genList (i: i) (k + 1))
+        ++ map (i: "x${toString i}") r
+        ++ map (i: "y${toString i}") r
+      )
+      (
+        builtins.concatMap (i: [
+          [
+            "e"
+            (vx i)
+            "x${toString i}"
+          ]
+          [
+            "e"
+            (vx i)
+            "y${toString i}"
+          ]
+          [
+            "e"
+            "x${toString i}"
+            (vx (i + 1))
+          ]
+          [
+            "e"
+            "y${toString i}"
+            (vx (i + 1))
+          ]
+        ]) r
+      );
+  fromV0 = "SELECT src, dst FROM reaches WHERE via = '*' AND src = 'v0'";
+
+  qJoin = "SELECT e.src, e.dst FROM edge e JOIN edge f ON e.dst = f.src";
+  qAll = "SELECT src, dst FROM reaches WHERE via = '*'";
+  # Q over i.kept (W Q): `compile` and the witness-bearing executor over the AST that already passed
+  # the door over I (the door reads its columns off rows, so an emptied table would refuse).
+  overKept =
+    i: q:
+    let
+      routed = genInspect.compile (genInspect.checkQuery (genInspect.parseSql q) i.facts) (
+        i.kept (i.query q)
+      );
+    in
+    genInspect.evalWitnessed routed.annotations routed.ast routed.tables;
+  walk =
+    ir: label: from:
+    builtins.sort builtins.lessThan (
+      map (a: a.node)
+        (genScope.resolve {
+          wf = genScope.wellFormed {
+            alphabet = ir.labels;
+            expression = genScope.wfl.star (genScope.wfl.lit label);
+          };
+          dataFilter = _: true;
+        } ir.graph from).answers
+    );
+in
+{
+  flake.tests.provenance = {
+    # C1: a fan-out join merges into one row whose witness keeps both branches.
+    test-a-join-that-fans-out-is-one-row-with-both-witnesses = {
+      expr = f1.query qJoin;
+      expected = [
+        {
+          src = "a";
+          dst = "b";
+          witness = [
+            [
+              (e "l" "a" "b")
+              (e "m" "b" "c")
+            ]
+            [
+              (e "l" "a" "b")
+              (e "n" "b" "d")
+            ]
+          ];
+        }
+      ];
+    };
+
+    # C2: the reflexive base is the why-provenance of `s ∈ dom` — the node if registered, or any edge
+    # it is an endpoint of — and never `[ [ ] ]`.
+    test-a-reflexive-reach-is-witnessed-by-its-domain-membership = {
+      expr = f2.query qAll;
+      expected = [
+        {
+          src = "q";
+          dst = "q";
+          witness = [ [ (e "l" "s" "q") ] ];
+        }
+        {
+          src = "s";
+          dst = "q";
+          witness = [ [ (e "l" "s" "q") ] ];
+        }
+        {
+          src = "s";
+          dst = "s";
+          witness = [
+            [ (e "l" "s" "q") ]
+            [ (v "s") ]
+          ];
+        }
+        {
+          src = "z";
+          dst = "z";
+          witness = [ [ (v "z") ] ];
+        }
+      ];
+    };
+    # C2, F6: under a labelled `via` the base still reads EVERY IR edge, because the domain does. The
+    # label-filtered base would give (s,s) = [[l:s:a],[v:s]] and lose (b,b) and (c,c).
+    test-a-labelled-reach-keeps-the-unfiltered-base = {
+      expr =
+        let
+          rows = f6.query "SELECT src, dst FROM reaches WHERE via = 'l'";
+        in
+        {
+          count = builtins.length rows;
+          ss = witnessOf rows "s" "s";
+          bb = witnessOf rows "b" "b";
+          cc = witnessOf rows "c" "c";
+        };
+      expected = {
+        count = 9;
+        ss = [
+          [
+            [ (e "l" "s" "a") ]
+            [ (e "m" "c" "s") ]
+            [ (e "m" "s" "b") ]
+            [ (v "s") ]
+          ]
+        ];
+        bb = [ [ [ (e "m" "s" "b") ] ] ];
+        cc = [ [ [ (e "m" "c" "s") ] ] ];
+      };
+    };
+
+    # C3: the IR′ the answer names reproduces the answer.
+    test-the-kept-ir-reproduces-a-reach = {
+      expr = strip (overKept f2 qAll) == strip (f2.query qAll);
+      expected = true;
+    };
+    test-the-kept-ir-reproduces-a-join = {
+      expr = strip (overKept f1 qJoin) == strip (f1.query qJoin);
+      expected = true;
+    };
+    test-the-kept-ir-keeps-an-edge-whose-endpoint-is-no-node = {
+      expr =
+        let
+          kept = f2.kept (f2.query qAll);
+        in
+        {
+          nodes = map (n: n.id) kept.nodes;
+          edges = builtins.attrNames kept.origins;
+        };
+      expected = {
+        nodes = [
+          "s"
+          "z"
+        ];
+        edges = [
+          (builtins.toJSON [
+            "l"
+            "s"
+            "q"
+          ])
+        ];
+      };
+    };
+    # The parity arm: over the IR′, the graph walk agrees with `reaches`. Lifting over the witness
+    # node ids alone would refuse the walk (C1's witness names edges only).
+    test-the-kept-ir-walks-as-it-answers = {
+      expr =
+        let
+          kept = f1.kept (f1.query qJoin);
+        in
+        {
+          walk = walk kept "l" "a";
+          query = map (r: r.dst) (
+            builtins.filter (r: r.src == "a") (
+              strip (overKept f1 "SELECT src, dst FROM reaches WHERE via = 'l'")
+            )
+          );
+        };
+      expected = {
+        walk = [
+          "a"
+          "b"
+        ];
+        query = [
+          "a"
+          "b"
+        ];
+      };
+    };
+
+    # C4: a cycle is absorbed; two paths are two witnesses.
+    test-a-cyclic-reach-has-its-minimal-witnesses = {
+      expr = f3.query "SELECT src, dst FROM reaches WHERE via = '*' AND src = 's'";
+      expected = [
+        {
+          src = "s";
+          dst = "a";
+          witness = [ [ (e "e" "s" "a") ] ];
+        }
+        {
+          src = "s";
+          dst = "b";
+          witness = [
+            [
+              (e "e" "a" "b")
+              (e "e" "s" "a")
+            ]
+          ];
+        }
+        {
+          src = "s";
+          dst = "d";
+          witness = [
+            [
+              (e "e" "a" "d")
+              (e "e" "s" "a")
+            ]
+            [ (e "e" "s" "d") ]
+          ];
+        }
+        {
+          src = "s";
+          dst = "s";
+          witness = [
+            [ (e "e" "s" "a") ]
+            [ (e "e" "s" "d") ]
+            [ (v "s") ]
+          ];
+        }
+      ];
+    };
+
+    # C5's and C6's live controls: `show` answers what `query` refuses, without a witness, and the
+    # same queries without the clause answer through `query`.
+    test-show-answers-a-left-join-without-a-witness = {
+      expr = f1.show "SELECT e.dst, f.label FROM edge e LEFT JOIN edge f ON e.dst = f.src WHERE e.src = 'b'";
+      expected = [
+        {
+          dst = "c";
+          label = null;
+        }
+        {
+          dst = "d";
+          label = null;
+        }
+      ];
+    };
+    test-the-inner-join-answers-through-query = {
+      expr = f1.query "SELECT e.dst, f.label FROM edge e JOIN edge f ON e.dst = f.src WHERE e.src = 'a'";
+      expected = [
+        {
+          dst = "b";
+          label = "m";
+          witness = [
+            [
+              (e "l" "a" "b")
+              (e "m" "b" "c")
+            ]
+          ];
+        }
+        {
+          dst = "b";
+          label = "n";
+          witness = [
+            [
+              (e "l" "a" "b")
+              (e "n" "b" "d")
+            ]
+          ];
+        }
+      ];
+    };
+    test-show-answers-a-limit = {
+      expr = f1.show "SELECT src FROM edge LIMIT 1";
+      expected = [ { src = "a"; } ];
+    };
+    test-the-unlimited-query-answers-as-a-set = {
+      expr = strip (f1.query "SELECT src FROM edge");
+      expected = [
+        { src = "a"; }
+        { src = "b"; }
+      ];
+    };
+
+    # C7's live control: disjoint kinds materialize.
+    test-disjoint-kinds-materialize = {
+      expr =
+        builtins.length
+          (genInspect.materialize {
+            register = {
+              k1.x = { };
+              k2.y = { };
+            };
+            relations = { };
+            declarations = [ ];
+            model.verdict = _: "false";
+            minted = {
+              nodes = { };
+              edges = [ ];
+            };
+          }).nodes;
+      expected = 2;
+    };
+
+    # C9: on k = 8 diamonds, v0 reaches v8 by exactly 2^8 minimal witnesses of 16 edges each.
+    test-a-diamond-chain-has-exponentially-many-witnesses = {
+      expr =
+        let
+          w = builtins.head (witnessOf ((chain 8).query fromV0) "v0" "v8");
+        in
+        {
+          count = builtins.length w;
+          sizes = builtins.attrNames (
+            builtins.listToAttrs (
+              map (s: {
+                name = toString (builtins.length s);
+                value = null;
+              }) w
+            )
+          );
+        };
+      expected = {
+        count = 256;
+        sizes = [ "16" ];
+      };
+    };
+    # …and the rows are computed without it: on k = 16 (65536 witnesses) the unforced rows complete.
+    test-the-witness-is-computed-only-when-forced = {
+      expr = builtins.deepSeq (strip ((chain 16).query fromV0)) (
+        builtins.length ((chain 16).query fromV0)
+      );
+      expected = 49;
+    };
+
+    # C10: `why` on an IR key, and the `why` column on `edge`, are unchanged.
+    test-why-on-an-ir-key-is-its-origin = {
+      expr = f1.why (
+        builtins.toJSON [
+          "l"
+          "a"
+          "b"
+        ]
+      );
+      expected = {
+        kind = "declaration";
+        site = "relations.l.a";
+      };
+    };
+  };
+}

@@ -16,7 +16,7 @@
 }:
 let
   i = admitted.inspector;
-  q = i.query;
+  q = i.show;
 
   # THE DEGENERATE CASE: any gen-graph labeled value, through the EXPLICIT wrapper.
   plain = genInspect.fromGraph { } {
@@ -44,6 +44,7 @@ in
         "checkQuery"
         "compile"
         "evalQuery"
+        "evalWitnessed"
         "fromGraph"
         "graphSubject"
         "materialize"
@@ -92,10 +93,12 @@ in
       expr = builtins.attrNames i;
       expected = [
         "facts"
+        "kept"
         "parse"
         "query"
         "render"
         "select"
+        "show"
         "why"
       ];
     };
@@ -293,7 +296,7 @@ in
 
     test-the-degenerate-case-is-queryable-and-walkable = {
       expr = {
-        rows = plain.query "SELECT src, dst FROM edge ORDER BY src";
+        rows = plain.show "SELECT src, dst FROM edge ORDER BY src";
         walk = reachFrom plain.facts (genScope.wfl.lit "enrolled") "hemony";
       };
       expected = {

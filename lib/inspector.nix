@@ -25,6 +25,62 @@
   render,
 }:
 let
+  keep =
+    ir: rows:
+    let
+      named = builtins.concatMap (r: builtins.concatLists r.witness) rows;
+      nodeKeys = lib.listToAttrs (
+        map (k: lib.nameValuePair (builtins.toJSON k) null) (builtins.filter (k: k ? id) named)
+      );
+      edgeKeys = lib.listToAttrs (
+        map (
+          k:
+          lib.nameValuePair (materialize.keyOf {
+            label = k.edge;
+            src = k.from;
+            dst = k.to;
+          }) null
+        ) (builtins.filter (k: k ? edge) named)
+      );
+      isKeptNode = kind: id: nodeKeys ? ${builtins.toJSON { inherit kind id; }};
+      nodes = builtins.filter (n: isKeptNode n.kind n.id) ir.nodes;
+      edges = builtins.filter (e: edgeKeys ? ${materialize.keyOf e}) ir.edges;
+      ids = map (n: n.id) nodes;
+      known = lib.listToAttrs (map (id: lib.nameValuePair id null) ids);
+      # The IR′'s domain, which is the vertex set `lift` is given: the kept node ids plus every kept
+      # edge's endpoints (the relata domain `compile` reads). Lifting over the node ids alone drops
+      # every edge whose source is not a named node.
+      vertices =
+        ids
+        ++ builtins.attrNames (
+          lib.listToAttrs (
+            map (n: lib.nameValuePair n null) (
+              builtins.filter (n: !(known ? ${n})) (
+                builtins.concatMap (e: [
+                  e.src
+                  e.dst
+                ]) edges
+              )
+            )
+          )
+        );
+    in
+    ir
+    // {
+      inherit nodes edges;
+      origins = lib.filterAttrs (k: _: edgeKeys ? ${k}) ir.origins;
+      tables =
+        lib.mapAttrs (
+          kind: rows: if kind == "edge" then rows else lib.filterAttrs (id: _: isKeptNode kind id) rows
+        ) ir.tables
+        // {
+          edge = lib.filterAttrs (k: _: edgeKeys ? ${k}) ir.tables.edge;
+        };
+      graph = materialize.lift (lib.genAttrs ir.labels (
+        label: id: map (e: e.dst) (builtins.filter (e: e.label == label && e.src == id) edges)
+      )) vertices;
+    };
+
   # The pipeline of §2.4, left to right, with nothing between the stages:
   #   scope → materialize → IR → select | (parse → door → compile → executor) → IR′ → render
   mkInspector =
@@ -39,12 +95,33 @@ let
       # door refuses an unknown name off the IR's own known sets, and defers a reserved name so
       # `compile` can refuse it as a CONSTRUCT rather than as a typo. `compile` hands the executor
       # the IR's tables plus the program route's relations, and the AST pointed at them.
+      #
+      # It answers SPJRU with why-provenance: one row per distinct projected tuple, each carrying
+      # `witness`, its minimal witness sets over the IR's node and edge keys. `witness` is computed
+      # only when forced, and forcing it is potentially exponential. ORDER BY, LIMIT and LEFT JOIN
+      # are refused by name and answered by `show`.
       query =
         text:
         let
           routed = compile.compile (door.check (sql.parseSql text) facts) facts;
         in
+        executor.evalWitnessed routed.annotations routed.ast routed.tables;
+
+      # THE DISPLAY ENTRY: the whole pipeline, ORDER BY, LIMIT and LEFT JOIN included, returning the
+      # selected columns only. It neither builds nor reads a witness.
+      show =
+        text:
+        let
+          routed = compile.compile (door.check (sql.parseSql text) facts) facts;
+        in
         executor.evalQuery routed.ast routed.tables;
+
+      # THE IR′ AN ANSWER NEEDS: the IR restricted to the node and edge keys named in any row's
+      # witness (Cheney, Chiticariu & Tan 2009 §2: a witness `I′ ⊆ I` has `t ∈ Q(I′)`, and the
+      # witnesses of a monotone query are closed upward, so their union is one). Unlike `select`, a
+      # kept edge does NOT need both endpoints kept: the witness names what the answer needs, and an
+      # unregistered endpoint is still a vertex of the lifted graph.
+      kept = rows: keep facts rows;
 
       # THE DERIVATION OF ONE ATOM: an IR key's `origin`, or a `reaches` atom's one-step witnesses.
       why = compile.why facts;

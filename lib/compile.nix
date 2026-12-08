@@ -46,9 +46,11 @@
 # and choosing a well-founded proof tree needs stage information the engine does not publish.
 {
   lib,
+  scope,
   program,
   witnesses,
   qualifierOf,
+  canonWitness,
 }:
 let
   # ★ PATH ENUMERATION IS REFUSED PERMANENTLY, NOT BY GATE. On a cyclic graph the set of paths is
@@ -168,6 +170,7 @@ let
           e.src
           e.dst
         ];
+        edge = e;
       }) (byKey (builtins.concatMap over viaSet));
       perSource =
         via: s:
@@ -190,7 +193,8 @@ let
           ];
         }) (over via);
       prog = program.program (domain ir) (
-        edgeFacts ++ builtins.concatMap (via: builtins.concatMap (perSource via) srcSet) viaSet
+        map (d: removeAttrs d [ "edge" ]) edgeFacts
+        ++ builtins.concatMap (via: builtins.concatMap (perSource via) srcSet) viaSet
       );
       model = program.model {
         prior = null;
@@ -198,35 +202,83 @@ let
         interpretation = [ ];
         complete = true;
       };
+      # ── WHY-PROVENANCE, FROM gen-scope's whyModel, CALLED DIRECTLY (ADR-0014) ──
+      # Engine elements are strings, so each TupleLoc key travels as its `toJSON` and is decoded at
+      # the row. An edge fact is its own edge. A reflexive fact `reaches(v,s,s)` is the
+      # why-provenance of `s ∈ dom`: Min({{node s}} if s is registered ∪ {{e}} for every IR edge e
+      # with s as an endpoint), whatever e's label, because `domain` reads every IR edge (Sagiv 1988:
+      # the body-less `Anc(x,x)` is `Anc(x,x) :- Person(x)`). Never `1`: the row is not in Q(∅).
+      # Forced only when a row's `witness` is.
+      nodeKind = lib.listToAttrs (map (n: lib.nameValuePair n.id n.kind) ir.nodes);
+      edgeElement =
+        e:
+        builtins.toJSON {
+          edge = e.label;
+          from = e.src;
+          to = e.dst;
+        };
+      reflexive =
+        s:
+        lib.optional (nodeKind ? ${s}) [
+          (builtins.toJSON {
+            kind = nodeKind.${s};
+            id = s;
+          })
+        ]
+        ++ map (e: [ (edgeElement e) ]) (builtins.filter (e: e.src == s || e.dst == s) ir.edges);
+      annotation =
+        lib.listToAttrs (map (d: lib.nameValuePair d.head [ [ (edgeElement d.edge) ] ]) edgeFacts)
+        // lib.listToAttrs (
+          builtins.concatMap (via: map (s: lib.nameValuePair (atom via s s) (reflexive s)) srcSet) viaSet
+        );
+      provenance = scope.whyModel annotation prog;
+      # Decoded, then RE-CANONICALISED: the engine sorts the ENCODED strings, which is not the order
+      # over the decoded keys (`v1`/`v10`).
+      witnessOf = a: canonWitness (map (map builtins.fromJSON) provenance.annotations.${a});
       # A query program's fact IS a witness: the base case `["reaches",v,s,s]` fires vacuously.
       derivationsOf = witnesses {
         inherit (prog) rules;
         inherit (model) verdict;
       } (_: true);
-      rows = builtins.concatMap (
+      held = builtins.concatMap (
         via:
         builtins.concatMap (
           s:
           map (d: {
+            inherit via s d;
             name = builtins.toJSON [
               via
               s
               d
             ];
-            value = {
-              src = s;
-              dst = d;
-              inherit via;
-              why = {
-                kind = "query";
-                derivations = derivationsOf (atom via s d);
-              };
-            };
           }) (builtins.filter (d: model.verdict (atom via s d) == "true") (domain ir))
         ) srcSet
       ) viaSet;
+      rows = map (
+        h:
+        let
+          inherit (h) via s d;
+        in
+        {
+          inherit (h) name;
+          value = {
+            src = s;
+            dst = d;
+            inherit via;
+            why = {
+              kind = "query";
+              derivations = derivationsOf (atom via s d);
+            };
+          };
+        }
+      ) held;
     in
-    lib.listToAttrs rows;
+    {
+      rows = lib.listToAttrs rows;
+      annotations = lib.listToAttrs (
+        map (h: lib.nameValuePair h.name (witnessOf (atom h.via h.s h.d))) held
+      );
+    };
 
   # ── PUSHDOWN: PRUNING, NEVER SEMANTICS ──
   # Only top-level `AND` equalities `src = 'c'` / `via = 'c'` prune, and the whole `WHERE` still runs
@@ -292,7 +344,7 @@ let
           }
         else
           item;
-      grounded = lib.listToAttrs (
+      groundedFull = lib.listToAttrs (
         map (item: {
           name = occurrenceKey item;
           value = ground ir {
@@ -301,10 +353,14 @@ let
           };
         }) (builtins.filter (item: item.kind == "reaches") items)
       );
+      grounded = builtins.mapAttrs (_: g: g.rows) groundedFull;
       edgeWhy.edge = builtins.mapAttrs (k: row: row // { why = ir.origins.${k}; }) ir.tables.edge;
     in
     {
       tables = ir.tables // edgeWhy // grounded;
+      # Each `reaches` occurrence's row annotations, keyed as `tables` is; read by the witness-bearing
+      # entry only.
+      annotations = builtins.mapAttrs (_: g: g.annotations) groundedFull;
       ast = ast // {
         from = rename ast.from;
         joins = map rename (ast.joins or [ ]);
@@ -350,10 +406,11 @@ let
         s
         (lib.elemAt parsed 3)
       ];
-      rel = ground ir {
-        viaSet = [ via ];
-        srcSet = [ s ];
-      };
+      rel =
+        (ground ir {
+          viaSet = [ via ];
+          srcSet = [ s ];
+        }).rows;
     in
     if ir.origins ? ${a} then
       ir.origins.${a}

@@ -35,9 +35,9 @@
   # standalone entry and the hub supply it, and retiring it touches the hub's supply.
   graph,
   select,
-  # `scope` is gen-scope, the sole evaluator (ADR-0006). The program route reaches it through
-  # `program`; it stays a formal because the standalone entry (`../default.nix`) applies gen-program
-  # to it, and retiring it touches the hub's supply.
+  # `scope` is gen-scope, the sole evaluator (ADR-0006). The program route reaches its `solve` through
+  # `program`; `./compile.nix` calls gen-scope's `whyModel` directly (ADR-0014), and the standalone
+  # entry (`../default.nix`) applies gen-program to it.
   scope,
   # `program` is gen-program APPLIED — like the other four, a value constructed in the consumer's own
   # evaluation. `./compile.nix` builds each `reaches` question as its declarations and solves it with
@@ -61,9 +61,9 @@ let
     inherit (materialize) lift;
   };
   compile = import ./compile.nix {
-    inherit lib program;
+    inherit lib scope program;
     inherit (materialize) witnesses;
-    inherit (executor) qualifierOf;
+    inherit (executor) qualifierOf canonWitness;
   };
   door = import ./door.nix {
     inherit lib compile;
@@ -100,7 +100,7 @@ in
   checkQuery = door.check;
 
   # ── THE EXECUTOR — join, projection, ORDER BY, LIMIT; selectors carry WHERE ──
-  inherit (executor) evalQuery astToSelector;
+  inherit (executor) evalQuery evalWitnessed astToSelector;
 
   # ── RENDERERS — they read the IR and never the scope ──
   render = {
