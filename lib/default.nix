@@ -86,13 +86,13 @@ let
 in
 {
   # ── MATERIALIZATION — the IR contract of `./materialize.nix` ──
-  inherit (materialize) materialize graphSubject;
+  inherit (materialize) materializeIr graphSubject;
 
   # ── THE PROGRAMMATIC API — IR + gen-select selector → IR′ ──
   # It takes the selector library as its first argument rather than closing over the injected one, so
   # a caller composing selectors from their OWN gen-select instance matches against that instance.
   # Two instances of a selector algebra in one evaluation are two identity formulas for one position.
-  select = selecting.select;
+  selectIr = selecting.selectIr;
 
   # ── THE TEXT SURFACE ──
   inherit (sql) parseSql tokenize;

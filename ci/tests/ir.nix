@@ -1,7 +1,7 @@
 # CELL 1 — THE IR, AND IT ASSERTS THE DOOR AS WELL AS THE FIGURES.
 #
 # ★★ THE LOAD-BEARING ASSERTION IS `reached ⊆ attrNames origins`. Every edge gen-program's
-# `ruleEdges` reaches is an IR key, or `materialize` refuses BY NAME. It is CONTAINMENT and not
+# `ruleEdges` reaches is an IR key, or `materializeIr` refuses BY NAME. It is CONTAINMENT and not
 # equality because the IR also holds declared edges the program never mentions. The `silenced`
 # control atom carries no label, so it names no edge.
 #
@@ -76,7 +76,7 @@ let
     in
     {
       inherit model;
-      ir = genInspect.materialize {
+      ir = genInspect.materializeIr {
         register.v = {
           a = { };
           b = { };

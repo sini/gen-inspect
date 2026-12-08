@@ -13,7 +13,7 @@
 # ★★ AND `enrolled` IS BOTH A DECLARED AND A DERIVED LABEL, WHICH IS THE SECOND POINT. `hemony` is
 # DECLARED enrolled in `chiming` and DERIVED enrolled in `full-circle`; the IR carries both under one
 # label, each with its own origin. A construction that filtered rule edges through a hand-written
-# label list would drop the derived one WITH NO DIAGNOSTIC — the reason `materialize` takes the
+# label list would drop the derived one WITH NO DIAGNOSTIC — the reason `materializeIr` takes the
 # dynamic label set from the declarations' own labels and refuses a reached edge with no IR edge BY
 # NAME.
 #

@@ -6,7 +6,7 @@
 #
 # ★ THE ORIGINS SEAM. `origins` stays a FIELD of the IR rather than a derived accessor precisely so
 # that a filter can carry it forward without recomputing from the model. Gate 3 needs provenance to
-# survive `select` and `compile`; an IR′ that dropped origins — or that rebuilt them — would make
+# survive `selectIr` and `compile`; an IR′ that dropped origins — or that rebuilt them — would make
 # that a re-derivation against a model the filtered value no longer carries.
 #
 # THE VOCABULARY IS NOT FILTERED. `labels` and `kinds` are the subject's published vocabulary and the
@@ -40,8 +40,8 @@ let
   };
 
   # SUBJECT LAST: the selector library and the selector are configuration,
-  # the IR they narrow is the subject, so `select genSelect selector ir`.
-  select =
+  # the IR they narrow is the subject, so `selectIr genSelect selector ir`.
+  selectIr =
     genSelect: selector: ir:
     let
       ctx = mkNodeContext ir;
@@ -84,5 +84,5 @@ let
     };
 in
 {
-  inherit select mkNodeContext;
+  inherit selectIr mkNodeContext;
 }

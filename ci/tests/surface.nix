@@ -46,12 +46,12 @@ in
         "evalQuery"
         "fromGraph"
         "graphSubject"
-        "materialize"
+        "materializeIr"
         "mkInspector"
         "parseSql"
         "render"
         "reservedNames"
-        "select"
+        "selectIr"
         "tokenize"
       ];
     };
@@ -66,6 +66,23 @@ in
       expected = {
         door = false;
         checkQuery = true;
+      };
+    };
+
+    # The IR operations are `selectIr` and `materializeIr`; gen-graph keeps `select` and
+    # `materialize`. The old names are absent, with no alias left behind.
+    test-the-ir-operations-replace-select-and-materialize = {
+      expr = {
+        selectIr = builtins.isFunction genInspect.selectIr;
+        materializeIr = builtins.isFunction genInspect.materializeIr;
+        select = genInspect ? select;
+        materialize = genInspect ? materialize;
+      };
+      expected = {
+        selectIr = true;
+        materializeIr = true;
+        select = false;
+        materialize = false;
       };
     };
 

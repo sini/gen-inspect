@@ -26,7 +26,7 @@ let
   # ★ THE HANDLE IS AN INDEX, SO IT IS INJECTIVE BY CONSTRUCTION OVER ANY BYTES: `n<i>`, where `i` is
   # the id's position in `ir.nodes`, and the unlisted endpoints are numbered after the nodes. The id
   # appears only as an attribute name, and no mermaid keyword is `n` followed by a digit. A handle is
-  # therefore not stable across two IRs (a `select`ed sub-IR renumbers); the label carries the id.
+  # therefore not stable across two IRs (a sub-IR from `selectIr` renumbers); the label carries the id.
   vertices =
     ir:
     let
