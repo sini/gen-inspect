@@ -108,9 +108,9 @@ let
             scope.mkRoots {
               parentGraph =
                 if perLabel ? parent then
-                  scope.overlay (scope.vertices vertices) (scope.edges parentEdges)
+                  scope.graph.overlay (scope.graph.nodes vertices) (scope.graph.edges parentEdges)
                 else
-                  scope.vertices vertices;
+                  scope.graph.nodes vertices;
             }
           );
     in
