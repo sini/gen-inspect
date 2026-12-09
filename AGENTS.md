@@ -33,7 +33,7 @@ so an APPLIED output here would abort every hub evaluation with `attempt to call
 
 `ci/tests/surface.nix` asserts that block against the library's own `attrNames`.
 
-**Argument shapes** (den-hoag-7gp66 P2: options first and closed, configuration before the subject,
+**Argument shapes** (options first and closed, configuration before the subject,
 the subject last). `graphSubject { kind ? "vertex"; } { nodes; perLabel; }` and `fromGraph` (the same
 two steps, materialized) are the only record-taking doors: the options step is closed, and the graph
 record is open (an extra field is admitted) but refuses `kind` by name when it is given there instead
