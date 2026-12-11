@@ -329,6 +329,40 @@ in
   };
 
   flake.testsError = {
+    # ── THE WITNESS-BEARING ENTRY REFUSES WHAT IS OUTSIDE SPJRU, AND NAMES `i.show` ──
+    # The live controls are `./tests/provenance.nix`'s `show` cells and its inner-join cell.
+    test-query-refuses-a-left-join-by-name = {
+      expr = q "SELECT t.name FROM tocsin t LEFT JOIN chime c ON c.name = t.name";
+      expectedError.msg = exactly "gen-inspect: LEFT JOIN is refused by the witness-bearing query (`i.query`): a padded row exists because a match is absent, which is non-monotone, so it has no why-provenance. Use `i.show` for the display without witnesses";
+    };
+    test-query-refuses-an-order-by-by-name = {
+      expr = q "SELECT name FROM tocsin ORDER BY name";
+      expectedError.msg = exactly "gen-inspect: ORDER BY is refused by the witness-bearing query (`i.query`): an order is outside SPJRU, whose answer is a set. Use `i.show` for the display without witnesses";
+    };
+    test-query-refuses-a-limit-by-name = {
+      expr = q "SELECT name FROM tocsin LIMIT 1";
+      expectedError.msg = exactly "gen-inspect: LIMIT is refused by the witness-bearing query (`i.query`): a limit is outside SPJRU, whose answer is a set. Use `i.show` for the display without witnesses";
+    };
+    # ── ONE ID UNDER TWO KINDS IS REFUSED BY NAME, WITH THE KINDS ──
+    # The live control is `./tests/provenance.nix`'s `test-disjoint-kinds-materialize`.
+    test-an-id-under-two-kinds-is-refused-by-name = {
+      expr =
+        (genInspect.materializeIr {
+          register = {
+            k1.x = { };
+            k2.x = { };
+          };
+          relations = { };
+          declarations = [ ];
+          model.verdict = _: "false";
+          minted = {
+            nodes = { };
+            edges = [ ];
+          };
+        }).nodes;
+      expectedError.msg = exactly "gen-inspect: node id(s) registered under more than one kind: 'x' is of kind(s) k1, k2; a node is keyed by its id, so the kinds must not share one";
+    };
+
     # ── DOOR 11: A gen-scope SOLVE RECORD AS THE MODEL IS REFUSED BY NAME ──
     # Its control is `./tests/ir.nix`'s `test-an-uncontested-head-is-true-and-its-edge-is-a-rule-edge`.
     # The pinned text is GEN-PROGRAM's whole message, `(in prelude.checkRequired)` included, so a
