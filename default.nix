@@ -74,7 +74,7 @@ let
     {
       inputs ? { },
       src ? segs: fetch.locked lock.nodes.${fetch.node segs}.locked,
-      # `import p { }` is the ONE call text that answers every gen dependency alike (den-hoag-iev2q): a
+      # `import p { }` is the ONE call text that answers every gen dependency alike: a
       # zero-dependency member's root is a NULLARY FUNCTION and not a bare value, so there is no second
       # shape here to dispatch on.
       dep ? segs: import (src segs) { },
