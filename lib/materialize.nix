@@ -22,11 +22,10 @@
 # and nothing is instrumented; the declarations and the model verdicts are BOTH in hand at
 # materialization, which is what makes origin derivable at all.
 #
-# ★ THE PROVENANCE RIDER TRAVELS WITH THE CITATION. `origins` is why/derivation provenance IN THE
-# SENSE OF Cheney, Chiticariu & Tan (2009) — a name taken from the literature rather than a citation
-# checked against a held copy; the project holds neither that survey nor Green, Karvounarakis &
-# Tannen. The SEMIRING IS DELIBERATELY NOT REALIZED AND IS NOT PLANNED: these are records about a
-# run, and nothing here computes with them algebraically.
+# ★ THE PROVENANCE RIDER TRAVELS WITH THE CITATION. `origins` is why/derivation provenance in the
+# sense of Cheney, Chiticariu & Tan (2009): a record about a run, and nothing here computes with it
+# algebraically. The library's one semiring, Irr(K_Why), is `i.query`'s `witness` (executor.nix,
+# CCT §5); it never reads `origins`.
 {
   lib,
   scope,
@@ -295,6 +294,14 @@ let
           };
         }
       ) register promotedRecs;
+      # ── THE TWO-KINDS DOOR ──
+      # A node key is `{ kind; id; }` and the IR keys a node by its id alone (edges, `lift`, the
+      # relata domain), so an id registered under two kinds would be two nodes no edge can tell
+      # apart. Refused by name, with the kinds listed.
+      kindsOf = id: builtins.filter (k: nodeRegister.${k} ? ${id}) (builtins.attrNames nodeRegister);
+      twoKinds = builtins.filter (id: builtins.length (kindsOf id) > 1) (
+        lib.unique (builtins.concatMap builtins.attrNames (builtins.attrValues nodeRegister))
+      );
       promotedEdges = builtins.concatMap (
         p:
         map (e: {
@@ -439,6 +446,12 @@ let
       throw "gen-inspect: not an evaluated scope; missing field(s): ${builtins.concatStringsSep ", " missing}"
     else if mintFaults != [ ] then
       throw "gen-inspect: the subject's `minted` does not match the model's promoted heads: ${builtins.concatStringsSep "; " mintFaults}"
+    else if twoKinds != [ ] then
+      throw "gen-inspect: node id(s) registered under more than one kind: ${
+        builtins.concatStringsSep "; " (
+          map (id: "'${id}' is of kind(s) ${builtins.concatStringsSep ", " (kindsOf id)}") twoKinds
+        )
+      }; a node is keyed by its id, so the kinds must not share one"
     else
       {
         inherit

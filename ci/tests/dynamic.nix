@@ -120,7 +120,7 @@ in
   flake.tests.dynamic = {
     # ── (a) ──
     test-the-dynamic-edge-is-found-by-its-label = {
-      expr = admitted.inspector.query "SELECT src, dst, origin FROM edge WHERE label = 'rings'";
+      expr = admitted.inspector.show "SELECT src, dst, origin FROM edge WHERE label = 'rings'";
       expected = [
         {
           src = "hemony";
@@ -183,7 +183,7 @@ in
     };
 
     test-withdrawing-the-rule-removes-the-row = {
-      expr = withdrawn.inspector.query "SELECT src, dst FROM edge WHERE label = 'rings'";
+      expr = withdrawn.inspector.show "SELECT src, dst FROM edge WHERE label = 'rings'";
       expected = [ ];
     };
 

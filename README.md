@@ -25,7 +25,9 @@ i = genInspect.mkInspector {
 };
 
 i.facts                    # the IR
-i.query "SELECT …"         # the text surface
+i.query "SELECT …"         # the text surface: SPJRU rows, each carrying its `witness`
+i.show "SELECT …"          # the display surface: ORDER BY, LIMIT, LEFT JOIN; no witness
+i.kept rows                # the IR′ that `i.query`'s rows need: the keys their witnesses name
 i.select selector          # the programmatic surface; the result is an IR
 i.why (builtins.toJSON [ "rings" "hemony" "bourdon" ])  # one atom's derivation: an edge's origin, or a reaches row's witnesses
 i.render.mermaid { } i.facts   # the picture's source
@@ -95,10 +97,10 @@ is derived iff some rule has it as head **and every body literal is true in the 
 alone reports a rule whose body is false, in a field named `fired` — Def 3.1 calls that a *witness of
 unusability*.
 
-**Provenance rider.** `origins` is why/derivation provenance **in the sense of** Cheney, Chiticariu &
-Tan (2009) — a name taken from the literature rather than a citation checked against a held copy. The
-**semiring is deliberately not realized and is not planned**: these are records about a run, and
-nothing here computes with them algebraically.
+**Provenance rider.** `origins` and `why` are why/derivation provenance in the sense of Cheney,
+Chiticariu & Tan (2009): records about a run, and nothing computes with them algebraically. The
+**one semiring realized is minimal why-provenance, Irr(K_Why), and only in `i.query`'s `witness`**
+(Cheney, Chiticariu & Tan 2009 §5; Green, Karvounarakis & Tannen 2007), over SPJRU plus `reaches`.
 
 ## Three layers, one model
 
@@ -128,7 +130,7 @@ gen-select's constructors yield exactly nine tags, and `sel ? join`, `sel ? comp
 `src` along edges labelled `via`, reflexively and transitively; `via = '*'` means any label.
 
 ```console
-$ nix eval --json .#inspect --apply 'i: i.query "SELECT dst FROM reaches WHERE src = '\''hemony'\'' AND via = '\''*'\'' ORDER BY dst"'
+$ nix eval --json .#inspect --apply 'i: i.show "SELECT dst FROM reaches WHERE src = '\''hemony'\'' AND via = '\''*'\'' ORDER BY dst"'
 [{"dst":"bourdon"},{"dst":"campanile"},{"dst":"chiming"},{"dst":"full-circle"},{"dst":"hemony"}]
 ```
 
@@ -162,6 +164,28 @@ well-founded proof tree, and choosing one needs stage information the engine doe
 **Path enumeration is refused, and not by a gate.** On a cyclic graph the set of paths is infinite,
 and a fixed point is only defined over a finite lattice.
 
+## Witnesses: `i.query`, `i.show`, `i.kept`
+
+**`i.query` answers a set, and each row carries its `witness`.** A row is one distinct projected
+tuple. Its `witness` is minimal why-provenance (Cheney, Chiticariu & Tan 2009, Prop 5.7): the minimal
+sets of IR keys, a node `{ kind; id; }` or an edge `{ edge; from; to; }`, each of which alone
+re-derives the row. `JOIN` multiplies witnesses, and projection and merge sum them. A `reaches` row's
+witness comes from gen-scope's `whyModel` over the same program the row was solved on, and a
+reflexive row's witness is why its node is in the domain: the node, if registered, or any one edge
+touching it. **`witness` is lazy**: grouping reads the selected columns only, so a caller who never
+forces it pays nothing for it. Forcing it is potentially exponential (the witness count of a chain
+of k diamonds is 2^k).
+
+**`ORDER BY`, `LIMIT` and `LEFT JOIN` are refused by name in `i.query`**, and the refusal names
+`i.show`. An order and a limit are outside SPJRU, whose answer is a set. A `LEFT JOIN`'s padded row
+exists because a match is absent, which is non-monotone, so it has no why-provenance. **`i.show`** runs
+the whole pipeline, those three included, and returns the selected columns only.
+
+**`i.kept rows` is the IR′ an answer needs**: the IR restricted to the node and edge keys named in any
+row's witness. Re-running the query over it gives the same rows. Unlike `select`, a kept edge does
+not need both endpoints kept: the graph is lifted over the kept node ids plus every kept edge
+endpoint, so a walk over the IR′ agrees with `reaches` over it.
+
 ## The example
 
 `examples/fleet/` carries a campanology register whose rule derives **one edge no declaration
@@ -175,7 +199,7 @@ The library publishes **pure functions only** — no app, no CLI. Run from `exam
 
 ```console
 $ nix eval --json .#inspect --apply 'i: i.query "SELECT src, dst FROM edge WHERE label = '\''rings'\''"'
-[{"dst":"bourdon","src":"hemony"}]
+[{"dst":"bourdon","src":"hemony","witness":[[{"edge":"rings","from":"hemony","to":"bourdon"}]]}]
 ```
 
 ```console

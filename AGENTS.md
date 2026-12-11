@@ -19,6 +19,7 @@ so an APPLIED output here would abort every hub evaluation with `attempt to call
   "checkQuery",
   "compile",
   "evalQuery",
+  "evalWitnessed",
   "fromGraph",
   "graphSubject",
   "materializeIr",
@@ -67,7 +68,10 @@ the positional `render.<r> ir` is refused by name.
   else its table name).
 - **`select.nix`** — `selectIr genSelect selector ir` → IR′, carrying origins forward.
 - **`render.nix`** — mermaid, dot, JSON. Reads the IR, never the scope.
-- **`inspector.nix`** — `mkInspector scope → { facts, select, query, parse, render, why }`.
+- **`inspector.nix`** — `mkInspector scope → { facts, select, query, show, kept, parse, render, why }`.
+  `query` is the witness-bearing SPJRU entry (`executor.evalWitnessed`; ORDER BY, LIMIT and LEFT
+  JOIN refused by name, naming `show`); `show` is the display entry (`executor.evalQuery`, no
+  witness); `kept` is the IR′ restricted to the keys a result's witnesses name.
 
 ## Invariants a change must not break
 
@@ -186,10 +190,11 @@ in the hub's ci.
   `declaredEdges ++ ruleEdges` and the graph is derived from that one list.
 - **It re-exports nothing of its substrate.** gen-select, gen-graph, gen-prelude and gen-program arrive as
   injected VALUES; no construct of theirs is republished under a name here.
-- **It does not implement the provenance semiring.** `origins` is why/derivation provenance in the
-  sense of Cheney, Chiticariu & Tan (2009), a name taken from the literature rather than a citation
-  checked against a held copy. The semiring is deliberately not realized and is not planned: these
-  are records about a run, and nothing here computes with them algebraically.
+- **It realizes one provenance semiring, in one place.** `i.query`'s `witness` is minimal
+  why-provenance, Irr(K_Why), over SPJRU plus `reaches` (Cheney, Chiticariu & Tan 2009 §5, Prop 5.7;
+  Green, Karvounarakis & Tannen 2007); the `reaches` annotations come from gen-scope's `whyModel`,
+  called through the injected `scope`, never re-exported. `origins` and `why` stay
+  why/derivation records about a run, and nothing computes with them algebraically.
 - **It imports the SQL parser from nowhere.** `gen-scope/examples/` is not published surface, and a
   second root input to reach one is what ADR-0037 forbids, so the parser and executor are COPIES
   under an origin header.
