@@ -65,7 +65,9 @@ the positional `render.<r> ir` is refused by name.
   a table; `why` (one-step, body-checked witnesses); the permanent path-enumeration refusal.
 - **`door.nix`** — unknown table, unknown column, unknown label, kind and `via` value, unknown `src`
   on a `reaches` query, unknown or duplicate qualifier (a FROM/JOIN item's qualifier is its alias,
-  else its table name).
+  else its table name), and a reference to `name` or `kind` (in any clause, or through `*`/`t.*`) on
+  a table some of whose nodes carry their own attribute of that name, which the queryable projection
+  replaces with the node's id or kind (`collisions`; on both `i.query` and `i.show`).
 - **`select.nix`** — `selectIr genSelect selector ir` → IR′, carrying origins forward.
 - **`render.nix`** — mermaid, dot, JSON. Reads the IR, never the scope.
 - **`inspector.nix`** — `mkInspector scope → { facts, select, query, show, kept, parse, render, why }`.

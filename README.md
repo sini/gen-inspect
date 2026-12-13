@@ -185,6 +185,13 @@ the whole pipeline, those three included, and returns the selected columns only.
 it or `*` reaches it: a node's attributes are its row's columns, and the row's provenance is carried
 under `witness`, so the column's value would be replaced. `i.show` returns it unchanged.
 
+**A reference to `name` or `kind` is refused by name, in `i.query` and `i.show` alike, on a table some
+of whose nodes carry their own attribute of that name**, whether a clause names it (select list,
+`WHERE`, `ON`, `ORDER BY`) or `*` or `t.*` reaches it. A node table's row sets `name` to the node's id
+and `kind` to its kind over the node's attributes, so the node's own value would be replaced in every
+answer. `i.facts.nodes` keeps it; rename the attribute to query it. A table none of whose nodes
+carries the attribute keeps both columns, and every other column of a colliding table still serves.
+
 **`i.kept rows` is the IR′ an answer needs**: the IR restricted to the node and edge keys named in any
 row's witness. Re-running the query over it gives the same rows. Unlike `select`, a kept edge does
 not need both endpoints kept: the graph is lifted over the kept node ids plus every kept edge

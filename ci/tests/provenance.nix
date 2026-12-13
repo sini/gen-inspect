@@ -533,6 +533,145 @@ in
         ];
       };
     };
+    # The over-refusal arm: a `witness` attribute the projection does not read leaves the query answering.
+    test-an-unprojected-witness-attribute-leaves-query-answering = {
+      expr = strip (
+        (genInspect.mkInspector {
+          register.bell = {
+            tenor.witness = "alpha";
+            treble.witness = "beta";
+          };
+          relations = { };
+          declarations = [ ];
+          model.verdict = _: "false";
+          minted = {
+            nodes = { };
+            edges = [ ];
+          };
+        }).query
+          "SELECT name FROM bell"
+      );
+      expected = [
+        { name = "tenor"; }
+        { name = "treble"; }
+      ];
+    };
+
+    # The unplanted arms of the `name`/`kind` collision refusal (`../tests-error.nix`). Without the
+    # attributes every refused shape answers; with them, a reference that reads neither column, a
+    # table whose nodes carry neither, and `i.facts.nodes` all keep serving.
+    test-name-and-kind-serve-where-no-node-carries-its-own = {
+      expr =
+        let
+          i = genInspect.mkInspector {
+            register = {
+              bell = {
+                tenor.weight = 1;
+                treble.weight = 2;
+              };
+              clapper.c1 = {
+                weight = 1;
+                bell = "tenor";
+              };
+            };
+            relations = { };
+            declarations = [ ];
+            model.verdict = _: "false";
+            minted = {
+              nodes = { };
+              edges = [ ];
+            };
+          };
+        in
+        {
+          name = strip (i.query "SELECT name FROM bell");
+          kind = strip (i.query "SELECT kind FROM bell");
+          where = i.show "SELECT weight FROM bell WHERE name = 'tenor'";
+          order = i.show "SELECT weight FROM bell ORDER BY name";
+          on = strip (i.query "SELECT b.name FROM clapper c JOIN bell b ON b.name = c.bell");
+          star = i.show "SELECT b.* FROM clapper c JOIN bell b ON b.weight = c.weight";
+        };
+      expected = {
+        name = [
+          { name = "tenor"; }
+          { name = "treble"; }
+        ];
+        kind = [ { kind = "bell"; } ];
+        where = [ { weight = 1; } ];
+        order = [
+          { weight = 1; }
+          { weight = 2; }
+        ];
+        on = [ { name = "tenor"; } ];
+        star = [
+          {
+            kind = "bell";
+            name = "tenor";
+            weight = 1;
+          }
+        ];
+      };
+    };
+    test-a-colliding-table-serves-what-the-projection-does-not-replace = {
+      expr =
+        let
+          i = genInspect.mkInspector {
+            register = {
+              bell = {
+                tenor = {
+                  name = "alpha";
+                  kind = "heavy";
+                  weight = 1;
+                };
+                treble = {
+                  name = "beta";
+                  kind = "light";
+                  weight = 2;
+                };
+              };
+              clapper.c1.weight = 1;
+            };
+            relations = { };
+            declarations = [ ];
+            model.verdict = _: "false";
+            minted = {
+              nodes = { };
+              edges = [ ];
+            };
+          };
+        in
+        {
+          weight = strip (i.query "SELECT weight FROM bell");
+          clapper = i.show "SELECT name, kind FROM clapper";
+          joined = strip (i.query "SELECT c.name FROM clapper c JOIN bell b ON b.weight = c.weight");
+          nodes = map (n: n.attrs) (builtins.filter (n: n.kind == "bell") i.facts.nodes);
+        };
+      expected = {
+        weight = [
+          { weight = 1; }
+          { weight = 2; }
+        ];
+        clapper = [
+          {
+            name = "c1";
+            kind = "clapper";
+          }
+        ];
+        joined = [ { name = "c1"; } ];
+        nodes = [
+          {
+            name = "alpha";
+            kind = "heavy";
+            weight = 1;
+          }
+          {
+            name = "beta";
+            kind = "light";
+            weight = 2;
+          }
+        ];
+      };
+    };
 
     # C7's live control: disjoint kinds materialize.
     test-disjoint-kinds-materialize = {

@@ -207,6 +207,38 @@ let
     minted = emptyMint;
   };
   witnessColumnRefusal = "gen-inspect: a projected column named 'witness' is refused by the witness-bearing query (`i.query`): a row carries its provenance under `witness`, which would replace the column's value. Use `i.show` for the display without witnesses";
+  # ── THE FIXTURE FOR A USER ATTRIBUTE NAMED `name` OR `kind` ──
+  # Two `bell` nodes whose own `name` and `kind` hold two distinct values each, and a `clapper`
+  # table whose nodes carry neither. The unplanted arms (the same queries over the same shape
+  # without the attributes, `weight` read from the colliding table, `clapper`'s own `name` and
+  # `kind` beside it) are in `./tests/provenance.nix`.
+  collidingInspector = genInspect.mkInspector {
+    register = {
+      bell = {
+        tenor = {
+          name = "alpha";
+          kind = "heavy";
+          weight = 1;
+        };
+        treble = {
+          name = "beta";
+          kind = "light";
+          weight = 2;
+        };
+      };
+      clapper = {
+        c1.weight = 1;
+        c2.weight = 2;
+      };
+    };
+    relations = { };
+    declarations = [ ];
+    model.verdict = _: "false";
+    minted = emptyMint;
+  };
+  collisionRefusal =
+    col: replacement:
+    "gen-inspect: column '${col}' of 'bell' is refused: node(s) tenor, treble carry their own '${col}', which the queryable projection replaces with the node's ${replacement}; rename the attribute (`i.facts.nodes` keeps its value)";
   promotingIrOf =
     {
       promoted ? true,
@@ -366,6 +398,49 @@ in
     test-query-refuses-a-star-reaching-a-witness-column-by-name = {
       expr = witnessAttrInspector.query "SELECT * FROM bell";
       expectedError.msg = exactly witnessColumnRefusal;
+    };
+    # ── A USER `name` OR `kind` THE PROJECTION REPLACES IS REFUSED BY NAME, ON BOTH ENTRIES ──
+    # In every clause and through `*` (which reaches `kind` first: the injected columns in
+    # `attrNames` order) and `t.*`.
+    test-query-refuses-a-colliding-name-column-by-name = {
+      expr = collidingInspector.query "SELECT name FROM bell";
+      expectedError.msg = exactly (collisionRefusal "name" "id");
+    };
+    test-show-refuses-a-colliding-name-column-by-name = {
+      expr = collidingInspector.show "SELECT name FROM bell";
+      expectedError.msg = exactly (collisionRefusal "name" "id");
+    };
+    test-query-refuses-a-colliding-kind-column-by-name = {
+      expr = collidingInspector.query "SELECT kind FROM bell";
+      expectedError.msg = exactly (collisionRefusal "kind" "kind");
+    };
+    test-show-refuses-a-colliding-kind-column-by-name = {
+      expr = collidingInspector.show "SELECT kind FROM bell";
+      expectedError.msg = exactly (collisionRefusal "kind" "kind");
+    };
+    test-query-refuses-a-star-reaching-a-colliding-column-by-name = {
+      expr = collidingInspector.query "SELECT * FROM bell";
+      expectedError.msg = exactly (collisionRefusal "kind" "kind");
+    };
+    test-show-refuses-a-star-reaching-a-colliding-column-by-name = {
+      expr = collidingInspector.show "SELECT * FROM bell";
+      expectedError.msg = exactly (collisionRefusal "kind" "kind");
+    };
+    test-show-refuses-a-colliding-column-in-where-by-name = {
+      expr = collidingInspector.show "SELECT weight FROM bell WHERE name = 'alpha'";
+      expectedError.msg = exactly (collisionRefusal "name" "id");
+    };
+    test-show-refuses-a-colliding-column-in-order-by-by-name = {
+      expr = collidingInspector.show "SELECT weight FROM bell ORDER BY name";
+      expectedError.msg = exactly (collisionRefusal "name" "id");
+    };
+    test-query-refuses-a-colliding-column-in-on-by-name = {
+      expr = collidingInspector.query "SELECT c.weight FROM clapper c JOIN bell b ON b.name = c.weight";
+      expectedError.msg = exactly (collisionRefusal "name" "id");
+    };
+    test-show-refuses-a-qualified-star-reaching-a-colliding-column-by-name = {
+      expr = collidingInspector.show "SELECT b.* FROM clapper c JOIN bell b ON b.weight = c.weight";
+      expectedError.msg = exactly (collisionRefusal "kind" "kind");
     };
     # ── ONE ID UNDER TWO KINDS IS REFUSED BY NAME, WITH THE KINDS ──
     # The live control is `./tests/provenance.nix`'s `test-disjoint-kinds-materialize`.

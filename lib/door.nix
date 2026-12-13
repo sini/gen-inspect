@@ -171,9 +171,72 @@ let
     else
       declared;
 
+  # ── THE PROJECTION-COLLISION DOOR ──
+  # ★ A node table's row is the node's attributes with `name` (its id) and `kind` set over them
+  #   (`./materialize.nix`, the queryable projection), so a node carrying its OWN `name` or `kind`
+  #   has that value replaced in the row, on both entries, while `ir.nodes` keeps it. A reference
+  #   that reads such a column from such a table answers the id or the kind at exit 0 (measured: a
+  #   `WHERE name = 'alpha'` over a node whose own `name` is `alpha` answered `[ ]`). It is refused by
+  #   name in every clause, and through `*` or `t.*`; a table none of whose nodes carries the
+  #   attribute keeps both columns. A node's attribute set is read only for a table the reference
+  #   reads and only for these two columns, so nothing is forced that the projection does not read.
+  injected = {
+    name = "id";
+    kind = "kind";
+  };
+
+  refsIn =
+    expr:
+    if expr == null || !(builtins.isAttrs expr) then
+      [ ]
+    else if expr ? op && (expr.op == "AND" || expr.op == "OR") then
+      refsIn expr.left ++ refsIn expr.right
+    else
+      builtins.filter (r: builtins.isAttrs r && r ? column) [
+        (expr.left or null)
+        (expr.right or null)
+      ];
+
+  collisions =
+    ast: ir:
+    let
+      items = [ ast.from ] ++ (ast.joins or [ ]);
+      kindOf = builtins.listToAttrs (map (it: lib.nameValuePair (qualifierOf it) it.kind) items);
+      refs =
+        (ast.select or [ ])
+        ++ refsIn (ast.where or null)
+        ++ builtins.concatMap (j: refsIn j.on) (ast.joins or [ ])
+        ++ lib.optional (ast.orderBy or null != null) ast.orderBy;
+      pairsOf =
+        r:
+        let
+          read =
+            if r.table or null != null then
+              lib.optional (kindOf ? ${r.table}) kindOf.${r.table}
+            else
+              map (it: it.kind) items;
+          cols =
+            if r.column == "*" then
+              builtins.attrNames injected
+            else
+              lib.optional (injected ? ${r.column}) r.column;
+        in
+        builtins.concatMap (t: map (c: { inherit t c; }) cols) (builtins.filter (t: ir.kinds ? ${t}) read);
+      refuse =
+        p:
+        let
+          carriers = map (n: n.id) (builtins.filter (n: n.kind == p.t && n.attrs ? ${p.c}) ir.nodes);
+        in
+        if carriers == [ ] then
+          null
+        else
+          throw "gen-inspect: column '${p.c}' of '${p.t}' is refused: node(s) ${builtins.concatStringsSep ", " carriers} carry their own '${p.c}', which the queryable projection replaces with the node's ${injected.${p.c}}; rename the attribute (`i.facts.nodes` keeps its value)";
+    in
+    map refuse (builtins.concatMap pairsOf refs);
+
   # THE ONE ENTRY. It returns the AST so the pipeline reads `parse → door → compile → executor`.
   #
-  # ★ THE THREE CHECKS ARE FORCED IN ORDER, NOT AS ONE ATTRSET. Nix does not order an attrset's
+  # ★ THE FOUR CHECKS ARE FORCED IN ORDER, NOT AS ONE ATTRSET. Nix does not order an attrset's
   #   members, so a query that is bad in two ways refused under whichever member happened to be
   #   forced first — measured: `WHERE kind = 'anvil'` on the edge table, whose `kind` column does not
   #   exist either, reported the VALUE refusal on one run. Chaining `seq` makes the message a
@@ -197,6 +260,7 @@ let
         map (c: checkColumn ir present c.column) (ast.select or [ ])
         ++ map (c: checkColumn ir present c) (whereColumns (ast.where or null))
         ++ lib.optional (ast.orderBy or null != null) (checkColumn ir present ast.orderBy.column);
+      collided = collisions ast ir;
       values = checkWhere ir tables (ast.where or null);
       qualifiers = checkQualifiers ast;
     in
@@ -204,7 +268,9 @@ let
       ast
     else
       builtins.deepSeq tables (
-        builtins.deepSeq columns (builtins.deepSeq values (builtins.deepSeq qualifiers ast))
+        builtins.deepSeq columns (
+          builtins.deepSeq collided (builtins.deepSeq values (builtins.deepSeq qualifiers ast))
+        )
       );
 in
 {

@@ -409,6 +409,7 @@ let
           throw "gen-inspect: reached edge(s) with neither a firing rule nor a declared relation: ${builtins.concatStringsSep ", " unrepresented}";
 
       # ── THE QUERYABLE PROJECTION: `id` becomes `name`, `attrs` splat, `kind` retained. ──
+      # A node's own `name` or `kind` is replaced here; `./door.nix`'s `collisions` refuses a reference to it.
       tables =
         lib.mapAttrs (
           kind: rows:
