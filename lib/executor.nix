@@ -59,13 +59,15 @@ let
   # The correlation name of a FROM or JOIN item: its alias if declared, else its table name.
   qualifierOf = item: if item.alias != null then item.alias else item.kind;
 
-  # Get rows from fleet: { name → row } with name injected
+  # Get rows from fleet: { name → row } with name injected where the row carries none. A node row's
+  # own `name` is its checked column (`./materialize.nix`), so it is not overwritten here: replacing it
+  # with the key would skip the check.
   getRows =
     fleet: kindName:
     let
       kind = resolveKind kindName;
     in
-    lib.mapAttrs (name: row: (if builtins.isAttrs row then row else { }) // { inherit name; }) (
+    lib.mapAttrs (name: row: { inherit name; } // (if builtins.isAttrs row then row else { })) (
       fleet.${kind} or { }
     );
 
@@ -104,7 +106,8 @@ let
   times = x: y: canonWitness (builtins.concatMap (a: map (b: a ++ b) y) x);
 
   # A row's base annotation: a `reaches` relation's is the engine's (`anns`, keyed by table then row
-  # name); an `edge` row's is its edge key; a node table's row is the node it projects.
+  # name); an `edge` row's is its edge key; a node table's row is the node it projects, keyed by its
+  # table and row key rather than its `kind`/`name` columns, so a witness reads no checked column.
   annOf =
     anns: table: name: row:
     if anns ? ${table} then
@@ -123,8 +126,8 @@ let
       [
         [
           {
-            inherit (row) kind;
-            id = row.name;
+            kind = table;
+            id = name;
           }
         ]
       ];

@@ -533,6 +533,181 @@ in
         ];
       };
     };
+    # The over-refusal arm: a `witness` attribute the projection does not read leaves the query answering.
+    test-an-unprojected-witness-attribute-leaves-query-answering = {
+      expr = strip (
+        (genInspect.mkInspector {
+          register.bell = {
+            tenor.witness = "alpha";
+            treble.witness = "beta";
+          };
+          relations = { };
+          declarations = [ ];
+          model.verdict = _: "false";
+          minted = {
+            nodes = { };
+            edges = [ ];
+          };
+        }).query
+          "SELECT name FROM bell"
+      );
+      expected = [
+        { name = "tenor"; }
+        { name = "treble"; }
+      ];
+    };
+
+    # The unplanted arms of the own-`name`/`kind` refusal (`../tests-error.nix`). A copy that is a
+    # string exactly equal to the canonical value serves in every clause: the gen-schema shape, whose
+    # every instance carries `name` equal to its id, and so the corpus's C25.
+    test-an-own-name-and-kind-equal-to-the-canonical-serve = {
+      expr =
+        let
+          i = genInspect.mkInspector {
+            register = {
+              bell = {
+                tenor = {
+                  name = "tenor";
+                  kind = "bell";
+                  weight = 1;
+                };
+                treble = {
+                  name = "treble";
+                  weight = 2;
+                };
+              };
+              clapper.c1 = {
+                name = "c1";
+                weight = 1;
+                bell = "tenor";
+              };
+            };
+            relations = { };
+            declarations = [ ];
+            model.verdict = _: "false";
+            minted = {
+              nodes = { };
+              edges = [ ];
+            };
+          };
+        in
+        {
+          name = strip (i.query "SELECT name FROM bell");
+          kind = strip (i.query "SELECT kind FROM bell");
+          where = i.show "SELECT weight FROM bell WHERE name = 'tenor'";
+          order = i.show "SELECT weight FROM bell ORDER BY name";
+          on = strip (i.query "SELECT b.name FROM clapper c JOIN bell b ON b.name = c.bell");
+          star = i.show "SELECT * FROM bell ORDER BY name";
+        };
+      expected = {
+        name = [
+          { name = "tenor"; }
+          { name = "treble"; }
+        ];
+        kind = [ { kind = "bell"; } ];
+        where = [ { weight = 1; } ];
+        order = [
+          { weight = 1; }
+          { weight = 2; }
+        ];
+        on = [ { name = "tenor"; } ];
+        star = [
+          {
+            kind = "bell";
+            name = "tenor";
+            weight = 1;
+          }
+          {
+            kind = "bell";
+            name = "treble";
+            weight = 2;
+          }
+        ];
+      };
+    };
+    # A query that does not read the colliding column forces nothing of it, nor of any other
+    # attribute it does not read: `poison` throws if forced, and the witness reads no checked column.
+    test-an-unread-own-name-and-kind-force-nothing = {
+      expr =
+        let
+          i = genInspect.mkInspector {
+            register = {
+              bell.tenor = {
+                name = "alpha";
+                kind = "heavy";
+                weight = 1;
+                poison = throw "gen-inspect-test: an unread attribute was forced";
+              };
+              clapper.c1.weight = 1;
+            };
+            relations = { };
+            declarations = [ ];
+            model.verdict = _: "false";
+            minted = {
+              nodes = { };
+              edges = [ ];
+            };
+          };
+        in
+        {
+          query = i.query "SELECT weight FROM bell";
+          show = i.show "SELECT weight FROM bell WHERE weight = 1";
+          joined = strip (i.query "SELECT c.name FROM clapper c JOIN bell b ON b.weight = c.weight");
+          kept = map (n: n.attrs.name) (builtins.filter (n: n.kind == "bell") i.facts.nodes);
+        };
+      expected = {
+        query = [
+          {
+            weight = 1;
+            witness = [
+              [
+                {
+                  kind = "bell";
+                  id = "tenor";
+                }
+              ]
+            ];
+          }
+        ];
+        show = [ { weight = 1; } ];
+        joined = [ { name = "c1"; } ];
+        kept = [ "alpha" ];
+      };
+    };
+    # A row the query does not reach is not checked: `WHERE weight = 2` keeps `treble` alone, so
+    # `tenor`'s unequal copy is never read.
+    test-a-row-the-query-does-not-reach-is-not-checked = {
+      expr =
+        let
+          i = genInspect.mkInspector {
+            register.bell = {
+              tenor = {
+                name = "alpha";
+                weight = 1;
+              };
+              treble = {
+                name = "treble";
+                weight = 2;
+              };
+            };
+            relations = { };
+            declarations = [ ];
+            model.verdict = _: "false";
+            minted = {
+              nodes = { };
+              edges = [ ];
+            };
+          };
+        in
+        {
+          query = strip (i.query "SELECT name FROM bell WHERE weight = 2");
+          show = i.show "SELECT name FROM bell WHERE weight = 2";
+        };
+      expected = {
+        query = [ { name = "treble"; } ];
+        show = [ { name = "treble"; } ];
+      };
+    };
 
     # C7's live control: disjoint kinds materialize.
     test-disjoint-kinds-materialize = {

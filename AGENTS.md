@@ -55,7 +55,9 @@ the positional `render.<r> ir` is refused by name.
   that is not exactly those heads, or a node or edge of the wrong shape, is refused by name rather
   than drawn or dropped; Doors 12–17, a shape door only). The subject's `model` is gen-program's result record
   (`program.model`), not a gen-scope solve record: a solve record is refused by gen-program's door
-  and the refusal passes through (`tests-error.nix`, Door 11).
+  and the refusal passes through (`tests-error.nix`, Door 11). A node's own `name`/`kind` is checked
+  in the queryable projection (`checkedColumn`): a string equal to the canonical id/kind serves, any
+  other copy is refused by name where the column is read, and nothing is forced where it is not.
 - **`extras.nix`** — gen-prelude plus the seven names the copied parser needs. **Not nixpkgs `lib`.**
 - **`sql.nix`** / **`executor.nix`** — COPIES from `gen-scope/examples/sql-schema` at gen-scope
   `675d9f3`, each with an origin header naming the source md5 and the whole diff. An example is not

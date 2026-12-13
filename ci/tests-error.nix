@@ -207,6 +207,55 @@ let
     minted = emptyMint;
   };
   witnessColumnRefusal = "gen-inspect: a projected column named 'witness' is refused by the witness-bearing query (`i.query`): a row carries its provenance under `witness`, which would replace the column's value. Use `i.show` for the display without witnesses";
+  # ── THE FIXTURE FOR A NODE'S OWN `name` OR `kind` ──
+  # `tenor` carries the given copy and `treble` none, beside a `clapper` table whose nodes carry
+  # neither. ONE collision per fixture: which of two colliding cells is forced first is the
+  # evaluator's order (an attrset's members, a sort's comparisons), so two would make the message a
+  # function of the evaluator. The unplanted arms (an equal string serves, the gen-schema shape and
+  # C25 among them; a column or row the query does not read is not forced) are in
+  # `./tests/provenance.nix`.
+  collidingInspector =
+    own:
+    genInspect.mkInspector {
+      register = {
+        bell = {
+          tenor = own // {
+            weight = 1;
+          };
+          treble.weight = 2;
+        };
+        clapper = {
+          c1.weight = 1;
+          c2.weight = 2;
+        };
+      };
+      relations = { };
+      declarations = [ ];
+      model.verdict = _: "false";
+      minted = emptyMint;
+    };
+  ownName = collidingInspector { name = "alpha"; };
+  ownKind = collidingInspector { kind = "heavy"; };
+  collisionRefusal =
+    col: id: kind: shown: canonical:
+    "gen-inspect: column '${col}' of node '${id}' (kind '${kind}') is refused: the node carries its own '${col}', ${shown}, which is not its canonical ${col} \"${canonical}\"; rename the attribute (`i.facts.nodes` keeps its value)";
+  tenorName = collisionRefusal "name" "tenor" "bell" "\"alpha\"" "tenor";
+  tenorKind = collisionRefusal "kind" "tenor" "bell" "\"heavy\"" "bell";
+  # One node per value: a copy that is not a string is a collision even where it would print as the
+  # canonical value.
+  ownValue =
+    col: v:
+    (genInspect.mkInspector {
+      register.bell.tenor = {
+        ${col} = v;
+        weight = 1;
+      };
+      relations = { };
+      declarations = [ ];
+      model.verdict = _: "false";
+      minted = emptyMint;
+    }).show
+      "SELECT ${col} FROM bell";
   promotingIrOf =
     {
       promoted ? true,
@@ -366,6 +415,78 @@ in
     test-query-refuses-a-star-reaching-a-witness-column-by-name = {
       expr = witnessAttrInspector.query "SELECT * FROM bell";
       expectedError.msg = exactly witnessColumnRefusal;
+    };
+    # ── A NODE'S OWN `name` OR `kind` THAT IS NOT ITS CANONICAL STRING IS REFUSED WHERE READ ──
+    # On both entries, in every clause that reads the column, and through `*` and `t.*`.
+    test-query-refuses-an-unequal-own-name-by-name = {
+      expr = ownName.query "SELECT name FROM bell";
+      expectedError.msg = exactly tenorName;
+    };
+    test-show-refuses-an-unequal-own-name-by-name = {
+      expr = ownName.show "SELECT name FROM bell";
+      expectedError.msg = exactly tenorName;
+    };
+    test-query-refuses-an-unequal-own-kind-by-name = {
+      expr = ownKind.query "SELECT kind FROM bell";
+      expectedError.msg = exactly tenorKind;
+    };
+    test-show-refuses-an-unequal-own-kind-by-name = {
+      expr = ownKind.show "SELECT kind FROM bell";
+      expectedError.msg = exactly tenorKind;
+    };
+    test-query-refuses-a-star-reading-an-unequal-own-kind-by-name = {
+      expr = ownKind.query "SELECT * FROM bell";
+      expectedError.msg = exactly tenorKind;
+    };
+    test-show-refuses-a-star-reading-an-unequal-own-kind-by-name = {
+      expr = ownKind.show "SELECT * FROM bell";
+      expectedError.msg = exactly tenorKind;
+    };
+    test-query-refuses-an-unequal-own-name-read-by-where = {
+      expr = ownName.query "SELECT weight FROM bell WHERE name = 'alpha'";
+      expectedError.msg = exactly tenorName;
+    };
+    test-show-refuses-an-unequal-own-name-read-by-where = {
+      expr = ownName.show "SELECT weight FROM bell WHERE name = 'alpha'";
+      expectedError.msg = exactly tenorName;
+    };
+    test-show-refuses-an-unequal-own-name-read-by-order-by = {
+      expr = ownName.show "SELECT weight FROM bell ORDER BY name";
+      expectedError.msg = exactly tenorName;
+    };
+    test-query-refuses-an-unequal-own-name-read-by-on = {
+      expr = ownName.query "SELECT c.weight FROM clapper c JOIN bell b ON b.name = c.weight";
+      expectedError.msg = exactly tenorName;
+    };
+    test-show-refuses-a-qualified-star-reading-an-unequal-own-kind = {
+      expr = ownKind.show "SELECT b.* FROM clapper c JOIN bell b ON b.weight = c.weight";
+      expectedError.msg = exactly tenorKind;
+    };
+    # The small table: a copy that is not a string is a collision, whatever it would print as.
+    test-an-own-name-that-is-an-int-is-refused = {
+      expr = ownValue "name" 1;
+      expectedError.msg = exactly (collisionRefusal "name" "tenor" "bell" "a int" "tenor");
+    };
+    test-an-own-name-that-is-null-is-refused = {
+      expr = ownValue "name" null;
+      expectedError.msg = exactly (collisionRefusal "name" "tenor" "bell" "a null" "tenor");
+    };
+    test-an-own-name-that-is-a-list-of-the-id-is-refused = {
+      expr = ownValue "name" [ "tenor" ];
+      expectedError.msg = exactly (collisionRefusal "name" "tenor" "bell" "a list" "tenor");
+    };
+    test-an-own-kind-that-is-a-bool-is-refused = {
+      expr = ownValue "kind" true;
+      expectedError.msg = exactly (collisionRefusal "kind" "tenor" "bell" "a bool" "bell");
+    };
+    test-an-own-kind-that-is-an-unequal-string-is-refused = {
+      expr = ownValue "kind" "Bell";
+      expectedError.msg = exactly (collisionRefusal "kind" "tenor" "bell" "\"Bell\"" "bell");
+    };
+    # A copy that throws raises its OWN error when the column is read: not swallowed, not replaced.
+    test-an-own-name-that-throws-raises-its-own-error = {
+      expr = ownValue "name" (throw "gen-inspect-test: the copy itself throws");
+      expectedError.msg = exactly "gen-inspect-test: the copy itself throws";
     };
     # ── ONE ID UNDER TWO KINDS IS REFUSED BY NAME, WITH THE KINDS ──
     # The live control is `./tests/provenance.nix`'s `test-disjoint-kinds-materialize`.

@@ -409,6 +409,28 @@ let
           throw "gen-inspect: reached edge(s) with neither a firing rule nor a declared relation: ${builtins.concatStringsSep ", " unrepresented}";
 
       # ── THE QUERYABLE PROJECTION: `id` becomes `name`, `attrs` splat, `kind` retained. ──
+      # ★ A NODE'S OWN `name` OR `kind` IS CHECKED WHERE THE COLUMN IS READ, NEVER REPLACED. The two
+      #   columns are canonical (the id, the kind), and a node may carry its own copy — every
+      #   gen-schema instance carries `name`, equal to its id. A copy that is a string exactly equal
+      #   to the canonical value serves; any other value would be overwritten at exit 0, so reading
+      #   the column on that row is refused by name. The check is the column's own thunk: a query
+      #   that never reads the column on a row forces nothing of it, and a throwing copy raises its
+      #   own error with the column named as context. `i.facts.nodes` keeps the copy.
+      checkedColumn =
+        kind: id: a: col: canonical:
+        if !(a ? ${col}) then
+          canonical
+        else
+          let
+            own =
+              builtins.addErrorContext "while reading column '${col}' of node '${id}' (kind '${kind}')"
+                a.${col};
+            shown = if builtins.isString own then builtins.toJSON own else "a ${builtins.typeOf own}";
+          in
+          if builtins.isString own && own == canonical then
+            canonical
+          else
+            throw "gen-inspect: column '${col}' of node '${id}' (kind '${kind}') is refused: the node carries its own '${col}', ${shown}, which is not its canonical ${col} ${builtins.toJSON canonical}; rename the attribute (`i.facts.nodes` keeps its value)";
       tables =
         lib.mapAttrs (
           kind: rows:
@@ -416,8 +438,8 @@ let
             id: a:
             a
             // {
-              name = id;
-              inherit kind;
+              name = checkedColumn kind id a "name" id;
+              kind = checkedColumn kind id a "kind" kind;
             }
           ) rows
         ) nodeRegister

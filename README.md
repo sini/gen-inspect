@@ -185,6 +185,14 @@ the whole pipeline, those three included, and returns the selected columns only.
 it or `*` reaches it: a node's attributes are its row's columns, and the row's provenance is carried
 under `witness`, so the column's value would be replaced. `i.show` returns it unchanged.
 
+**A node's own `name` or `kind` is checked where the column is read.** A node table's row carries
+`name` (the node's id) and `kind` (its kind) as canonical columns. A node may carry its own copy of
+either, and every gen-schema instance carries `name` equal to its id: a copy that is a string exactly
+equal to the canonical value serves. Any other copy, an unequal string or a value that is not a
+string, would be overwritten at exit 0, so reading that column on that row is refused by name, in
+`i.query` and `i.show` alike, from any clause or through `*` or `t.*`. A query that does not read the
+column on a row forces nothing of it, and `i.facts.nodes` keeps the copy.
+
 **`i.kept rows` is the IR′ an answer needs**: the IR restricted to the node and edge keys named in any
 row's witness. Re-running the query over it gives the same rows. Unlike `select`, a kept edge does
 not need both endpoints kept: the graph is lifted over the kept node ids plus every kept edge
