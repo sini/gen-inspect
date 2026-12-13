@@ -1061,6 +1061,21 @@ in
       expr = withdrawn.inspector.show "SELECT w.dst FROM edge e JOIN withdrawn w ON e.src = w.src ORDER BY w.dst";
       expectedError.msg = exactly "gen-inspect: ORDER BY over the table 'withdrawn' is refused: a withdrawn row explains an absence, and the false set is listed, never ordered, counted or folded over; list its rows without ORDER BY";
     };
+    # LIMIT keeps the first rows of an implicit order: ordering over the false set. The control,
+    # LIMIT served on `edge`, is in `./tests/whynot.nix`.
+    test-show-refuses-limit-over-withdrawn = {
+      expr = withdrawn.inspector.show "SELECT src FROM withdrawn LIMIT 1";
+      expectedError.msg = exactly "gen-inspect: LIMIT over the table 'withdrawn' is refused: a limit keeps the first rows of an order, and the false set is listed, never ordered, counted or folded over; list its rows without LIMIT";
+    };
+    test-show-refuses-limit-over-a-join-on-withdrawn = {
+      expr = withdrawn.inspector.show "SELECT w.dst FROM edge e JOIN withdrawn w ON e.src = w.src LIMIT 1";
+      expectedError.msg = exactly "gen-inspect: LIMIT over the table 'withdrawn' is refused: a limit keeps the first rows of an order, and the false set is listed, never ordered, counted or folded over; list its rows without LIMIT";
+    };
+    # OFFSET is not in the grammar, so it is refused as text after the query, by name.
+    test-show-refuses-offset-by-name = {
+      expr = withdrawn.inspector.show "SELECT src FROM withdrawn OFFSET 1";
+      expectedError.msg = exactly "sql-parser: unsupported text after the query, starting at 'OFFSET'; GROUP BY, HAVING and any clause after LIMIT are not part of this surface";
+    };
     test-an-aggregate-is-refused-by-name = {
       expr = withdrawn.inspector.show "SELECT COUNT(src) FROM withdrawn";
       expectedError.msg = exactly "sql-parser: unsupported construct 'COUNT(…)': an aggregate or function folds the rows into a value, and a query here answers rows; list the rows instead";

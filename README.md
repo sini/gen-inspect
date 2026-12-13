@@ -183,8 +183,8 @@ An atom that holds is refused by name, naming `why`, and a `dst` outside the rel
 the known set, so a typo never reads as "no rule derives it". `i.query` refuses `withdrawn` in any
 position, `JOIN` included, on the `LEFT JOIN` ground: a withdrawn row exists because no derivation
 fired, which is non-monotone, so it has no why-provenance; `i.show` lists it. The false set explains
-an absence and is never ordered, counted or folded over, so `i.show` refuses `ORDER BY` over
-`withdrawn` by name. An aggregate (`COUNT(src)`) and any text after the query (`GROUP BY`,
+an absence and is never ordered, counted or folded over, so `i.show` refuses `ORDER BY` and `LIMIT`
+over `withdrawn` by name. An aggregate (`COUNT(src)`) and any text after the query (`GROUP BY`,
 `HAVING`) are refused by name on every table, never dropped. Like `why`, `whyNot`
 is one step. A register kind named `edge`, `withdrawn` or `reaches` is refused by name, because the
 IR's own table of that name would replace it.

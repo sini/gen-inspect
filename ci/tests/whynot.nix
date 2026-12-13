@@ -431,6 +431,10 @@ in
     };
     # The false set is listed, never ordered: the plain listing is served (W1); ORDER BY is served on
     # the edge table, the control for its refusal over `withdrawn` (error plane).
+    test-p1-control-limit-is-served-on-the-edge-table = {
+      expr = W.show "SELECT dst FROM edge WHERE label = 'enrolled' ORDER BY dst LIMIT 1";
+      expected = [ { dst = "chiming"; } ];
+    };
     test-p1-control-order-by-is-served-on-the-edge-table = {
       expr = W.show "SELECT dst FROM edge WHERE label = 'enrolled' ORDER BY dst";
       expected = [

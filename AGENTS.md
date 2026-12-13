@@ -72,8 +72,8 @@ the positional `render.<r> ir` is refused by name.
   rule's unusable literals, VGRS 1991 Def 3.1; an atom that holds and a `dst` outside the relata are
   refused by name); the permanent path-enumeration refusal.
 - **`sql.nix`** refuses by name an aggregate (`COUNT(…)`) and any text after the query (`GROUP BY`,
-  `HAVING`), which it once dropped at exit 0; **`executor.nix`**'s `evalQuery` refuses `ORDER BY` over
-  `withdrawn` (the false set is listed, never ordered).
+  `HAVING`), which it once dropped at exit 0; **`executor.nix`**'s `evalQuery` refuses `ORDER BY` and
+  `LIMIT` over `withdrawn` (the false set is listed, never ordered).
 - **`door.nix`** — unknown table, unknown column, unknown label, kind and `via` value, unknown `src`
   on a `reaches` query, unknown or duplicate qualifier (a FROM/JOIN item's qualifier is its alias,
   else its table name).

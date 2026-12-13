@@ -452,6 +452,7 @@ let
             "OUTER"
             "GROUP"
             "HAVING"
+            "OFFSET"
           ]);
       in
       if isAlias then

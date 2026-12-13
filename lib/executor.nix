@@ -577,8 +577,10 @@ let
 
       # ★ THE FALSE SET IS LISTED, NEVER ORDERED. A withdrawn row explains an absence; a consumer of
       #   the false set chooses an empty answer's branch with it and never folds, counts or orders over
-      #   it, so `ORDER BY` over a query that names `withdrawn` is refused by name. A plain listing
-      #   (the canonical row order, no `ORDER BY`) is served.
+      #   it, so `ORDER BY` over a query that names `withdrawn` is refused by name, and so is `LIMIT`,
+      #   which keeps the first rows of an implicit order. A plain listing (the canonical row order, no
+      #   `ORDER BY`, no `LIMIT`) is served. `OFFSET` is not in the grammar: the parser refuses it as
+      #   text after the query.
       namesWithdrawn = builtins.elem "withdrawn" ([ ast.from.kind ] ++ map (j: j.kind) ast.joins);
 
       # LIMIT
@@ -587,6 +589,8 @@ let
     builtins.deepSeq (ambiguityRefusals fleet ast) (
       if namesWithdrawn && ast.orderBy != null then
         throw "gen-inspect: ORDER BY over the table 'withdrawn' is refused: a withdrawn row explains an absence, and the false set is listed, never ordered, counted or folded over; list its rows without ORDER BY"
+      else if namesWithdrawn && ast.limit != null then
+        throw "gen-inspect: LIMIT over the table 'withdrawn' is refused: a limit keeps the first rows of an order, and the false set is listed, never ordered, counted or folded over; list its rows without LIMIT"
       else
         limitedRows
     );
