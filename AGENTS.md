@@ -69,8 +69,8 @@ the positional `render.<r> ir` is refused by name.
 - **`select.nix`** — `selectIr genSelect selector ir` → IR′, carrying origins forward.
 - **`render.nix`** — mermaid, dot, JSON. Reads the IR, never the scope.
 - **`inspector.nix`** — `mkInspector scope → { facts, select, query, show, kept, parse, render, why }`.
-  `query` is the witness-bearing SPJRU entry (`executor.evalWitnessed`; ORDER BY, LIMIT and LEFT
-  JOIN refused by name, naming `show`); `show` is the display entry (`executor.evalQuery`, no
+  `query` is the witness-bearing SPJRU entry (`executor.evalWitnessed`; ORDER BY, LIMIT, LEFT
+  JOIN and a projected `witness` column refused by name, naming `show`); `show` is the display entry (`executor.evalQuery`, no
   witness); `kept` is the IR′ restricted to the keys a result's witnesses name.
 
 ## Invariants a change must not break

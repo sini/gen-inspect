@@ -440,6 +440,100 @@ in
       ];
     };
 
+    # The live controls of the `witness`-column refusal (`../tests-error.nix`): without the attribute
+    # the same shape serves through `i.query`, star included, and `i.show` serves the attribute's values.
+    test-a-star-without-a-witness-column-serves-through-query = {
+      expr =
+        (genInspect.mkInspector {
+          register.bell = {
+            tenor.weight = 1;
+            treble.weight = 2;
+          };
+          relations = { };
+          declarations = [ ];
+          model.verdict = _: "false";
+          minted = {
+            nodes = { };
+            edges = [ ];
+          };
+        }).query
+          "SELECT * FROM bell";
+      expected = [
+        {
+          kind = "bell";
+          name = "tenor";
+          weight = 1;
+          witness = [
+            [
+              {
+                kind = "bell";
+                id = "tenor";
+              }
+            ]
+          ];
+        }
+        {
+          kind = "bell";
+          name = "treble";
+          weight = 2;
+          witness = [
+            [
+              {
+                kind = "bell";
+                id = "treble";
+              }
+            ]
+          ];
+        }
+      ];
+    };
+    test-show-serves-a-user-witness-column = {
+      expr =
+        let
+          i = genInspect.mkInspector {
+            register.bell = {
+              tenor.witness = "alpha";
+              treble.witness = "beta";
+            };
+            relations = { };
+            declarations = [ ];
+            model.verdict = _: "false";
+            minted = {
+              nodes = { };
+              edges = [ ];
+            };
+          };
+        in
+        {
+          explicit = i.show "SELECT name, witness FROM bell ORDER BY name";
+          star = i.show "SELECT * FROM bell ORDER BY name";
+        };
+      expected = {
+        explicit = [
+          {
+            name = "tenor";
+            witness = "alpha";
+          }
+          {
+            name = "treble";
+            witness = "beta";
+          }
+        ];
+        star = [
+          {
+            kind = "bell";
+            name = "tenor";
+            witness = "alpha";
+          }
+          {
+            kind = "bell";
+            name = "treble";
+            witness = "beta";
+          }
+        ];
+      };
+    };
+
     # C7's live control: disjoint kinds materialize.
     test-disjoint-kinds-materialize = {
       expr =

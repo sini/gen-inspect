@@ -181,6 +181,10 @@ of k diamonds is 2^k).
 exists because a match is absent, which is non-monotone, so it has no why-provenance. **`i.show`** runs
 the whole pipeline, those three included, and returns the selected columns only.
 
+**A projected column named `witness` is refused by name in `i.query`**, whether the select list names
+it or `*` reaches it: a node's attributes are its row's columns, and the row's provenance is carried
+under `witness`, so the column's value would be replaced. `i.show` returns it unchanged.
+
 **`i.kept rows` is the IR′ an answer needs**: the IR restricted to the node and edge keys named in any
 row's witness. Re-running the query over it gives the same rows. Unlike `select`, a kept edge does
 not need both endpoints kept: the graph is lifted over the kept node ids plus every kept edge

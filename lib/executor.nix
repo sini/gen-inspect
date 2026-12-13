@@ -603,6 +603,11 @@ let
       functions = builtins.concatMap (
         x: builtins.filter (c: builtins.isFunction x.proj.${c}) (builtins.attrNames x.proj)
       ) projected;
+      # A node's attributes are splatted into its row, so a user attribute named `witness` is a
+      # column; the row's provenance is carried under that same key and would replace its value at
+      # exit 0. Named in the select list, or reached through `*`, it is refused; `i.show` keeps it.
+      witnessColumn =
+        builtins.any (c: c.column == "witness") ast.select || builtins.any (x: x.proj ? witness) projected;
       groups = builtins.groupBy (x: builtins.toJSON x.proj) projected;
       rows = map (
         g:
@@ -621,6 +626,8 @@ let
         refuse "ORDER BY" "an order is outside SPJRU, whose answer is a set"
       else if ast.limit != null then
         refuse "LIMIT" "a limit is outside SPJRU, whose answer is a set"
+      else if witnessColumn then
+        refuse "a projected column named 'witness'" "a row carries its provenance under `witness`, which would replace the column's value"
       else if functions != [ ] then
         throw "gen-inspect: the projected column '${builtins.head functions}' holds a function, and a function has no equality, so rows that carry one cannot be merged into a set"
       else

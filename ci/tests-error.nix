@@ -192,6 +192,21 @@ let
     nodes = { };
     edges = [ ];
   };
+  # ── THE FIXTURE FOR A USER COLUMN NAMED `witness` ──
+  # Two nodes whose attribute `witness` holds two distinct values. Its live controls (the same shape
+  # without the attribute serves through `i.query`, and `i.show` serves the values) are in
+  # `./tests/provenance.nix`.
+  witnessAttrInspector = genInspect.mkInspector {
+    register.bell = {
+      tenor.witness = "alpha";
+      treble.witness = "beta";
+    };
+    relations = { };
+    declarations = [ ];
+    model.verdict = _: "false";
+    minted = emptyMint;
+  };
+  witnessColumnRefusal = "gen-inspect: a projected column named 'witness' is refused by the witness-bearing query (`i.query`): a row carries its provenance under `witness`, which would replace the column's value. Use `i.show` for the display without witnesses";
   promotingIrOf =
     {
       promoted ? true,
@@ -342,6 +357,15 @@ in
     test-query-refuses-a-limit-by-name = {
       expr = q "SELECT name FROM tocsin LIMIT 1";
       expectedError.msg = exactly "gen-inspect: LIMIT is refused by the witness-bearing query (`i.query`): a limit is outside SPJRU, whose answer is a set. Use `i.show` for the display without witnesses";
+    };
+    # ── A USER COLUMN NAMED `witness` IS REFUSED BY NAME, EXPLICIT OR THROUGH `*` ──
+    test-query-refuses-a-projected-witness-column-by-name = {
+      expr = witnessAttrInspector.query "SELECT name, witness FROM bell";
+      expectedError.msg = exactly witnessColumnRefusal;
+    };
+    test-query-refuses-a-star-reaching-a-witness-column-by-name = {
+      expr = witnessAttrInspector.query "SELECT * FROM bell";
+      expectedError.msg = exactly witnessColumnRefusal;
     };
     # ── ONE ID UNDER TWO KINDS IS REFUSED BY NAME, WITH THE KINDS ──
     # The live control is `./tests/provenance.nix`'s `test-disjoint-kinds-materialize`.
