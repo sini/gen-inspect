@@ -199,6 +199,7 @@ in
           "rings"
         ];
         tables = [
+          "adjudication"
           "belfry"
           "chime"
           "edge"

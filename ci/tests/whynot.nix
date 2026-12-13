@@ -459,6 +459,7 @@ in
             };
           }).tables;
       expected = [
+        "adjudication"
         "edge"
         "edges"
         "withdrawn"

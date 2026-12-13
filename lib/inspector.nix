@@ -72,6 +72,8 @@ let
       # No witness names a withdrawn key (`i.query` refuses the table), so the IR′ keeps none: the
       # field and the table are emptied together.
       withdrawn = { };
+      # An IR′ is not a model and was not adjudicated, so it carries no adjudication row.
+      adjudication = { };
       tables =
         lib.mapAttrs (
           kind: rows: if kind == "edge" then rows else lib.filterAttrs (id: _: isKeptNode kind id) rows
@@ -79,6 +81,7 @@ let
         // {
           edge = lib.filterAttrs (k: _: edgeKeys ? ${k}) ir.tables.edge;
           withdrawn = { };
+          adjudication = { };
         };
       graph = materialize.lift (lib.genAttrs ir.labels (
         label: id: map (e: e.dst) (builtins.filter (e: e.label == label && e.src == id) edges)

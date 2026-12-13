@@ -186,8 +186,30 @@ fired, which is non-monotone, so it has no why-provenance; `i.show` lists it. Th
 an absence and is never ordered, counted or folded over, so `i.show` refuses `ORDER BY` and `LIMIT`
 over `withdrawn` by name. An aggregate (`COUNT(src)`) and any text after the query (`GROUP BY`,
 `HAVING`) are refused by name on every table, never dropped. Like `why`, `whyNot`
-is one step. A register kind named `edge`, `withdrawn` or `reaches` is refused by name, because the
-IR's own table of that name would replace it.
+is one step. A register kind named `edge`, `withdrawn`, `adjudication` or `reaches` is refused by
+name, because the IR's own table of that name would replace it.
+
+**`adjudication` is what the subject's program refuses.** gen-program's result record carries a
+required `adjudication`: the outcome of the stable-model criterion (Gelfond & Lifschitz 1988) on the
+program as constructed, `admitted`, `refused` or `not-evaluated`, with the `reason` and `ground` that
+decided it. The IR's `adjudication` field holds that record under the one key `model`, read and never
+recomputed, and the `adjudication` table is its one row: the record's fields plus `valuation`.
+`valuation` is `two-valued` when the well-founded model is total (`contested = 0`, so the model is
+itself the unique stable model and no search ran) and `three-valued` when it has UNDEFINED atoms, in
+which case the row carries the criterion's own searched outcome. A program with no stable model is
+the refusal this table answers: on `p :- not p`,
+
+```nix
+i.show "SELECT outcome, valuation, contested, candidatesTested FROM adjudication"
+# [ { outcome = "refused"; valuation = "three-valued"; contested = 1; candidatesTested = 2; } ]
+```
+
+A model that records no adjudication (a graph subject has no program) yields no row, never a made-up
+one. The table is not a log of refused queries: a door's refusal is an evaluation error, and a table
+cannot list calls nobody made. Nor is it a false set: the row is a statement about the whole program
+and resolves no atom, so the "listed, never ordered" rule for `withdrawn` does not reach it, and
+`i.show` serves `ORDER BY` and `LIMIT` over it. `i.query` refuses it in any position, because no node
+or edge key derives the row. An IR′ (`i.select`, `i.kept`) is not a model and carries no row.
 
 **Path enumeration is refused, and not by a gate.** On a cyclic graph the set of paths is infinite,
 and a fixed point is only defined over a finite lattice.

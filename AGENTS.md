@@ -60,7 +60,12 @@ the positional `render.<r> ir` is refused by name.
   other copy is refused by name where the column is read, and nothing is forced where it is not.
   The `withdrawn` field and table are gen-program's `(ruleEdges model declarations).declined`, the
   false set less any key that is an edge of the IR, never `candidates − reached` (which lists an
-  included promotion's incident edges); a withdrawn edge enters no edge field, fold or renderer. A register kind named `edge`, `withdrawn` or
+  included promotion's incident edges); a withdrawn edge enters no edge field, fold or renderer.
+  The `adjudication` field is the model's own ADR-0020 record (`model.adjudication`) under the key
+  `model`, or `{ }` when the model records none (a graph subject); the `adjudication` table is that
+  one row plus `valuation` (`two-valued` iff `contested == 0`). It is a statement about the whole
+  program, not a false set, so it is ordered and limited like any table; `i.query` refuses it (no key
+  derives it) and an IR′ carries none. A register kind named `edge`, `withdrawn`, `adjudication` or
   `reaches` is refused by name.
 - **`extras.nix`** — gen-prelude plus the seven names the copied parser needs. **Not nixpkgs `lib`.**
 - **`sql.nix`** / **`executor.nix`** — COPIES from `gen-scope/examples/sql-schema` at gen-scope
@@ -81,7 +86,7 @@ the positional `render.<r> ir` is refused by name.
 - **`render.nix`** — mermaid, dot, JSON. Reads the IR, never the scope.
 - **`inspector.nix`** — `mkInspector scope → { facts, select, query, show, kept, parse, render, why, whyNot }`.
   `query` is the witness-bearing SPJRU entry (`executor.evalWitnessed`; ORDER BY, LIMIT, LEFT
-  JOIN, the `withdrawn` table in any position and a projected `witness` column refused by name, naming `show`); `show` is the display entry (`executor.evalQuery`, no
+  JOIN, the `withdrawn` and `adjudication` tables in any position and a projected `witness` column refused by name, naming `show`); `show` is the display entry (`executor.evalQuery`, no
   witness); `kept` is the IR′ restricted to the keys a result's witnesses name.
 
 ## Invariants a change must not break

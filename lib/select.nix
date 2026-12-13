@@ -77,6 +77,8 @@ let
       # Carried forward, not recomputed — the gate-3 seam above.
       origins = lib.filterAttrs (k: _: builtins.elem k keptKeys) ir.origins;
       withdrawn = lib.filterAttrs (k: _: keptWithdrawn ? ${k}) ir.withdrawn;
+      # An IR′ is not a model and was not adjudicated, so it carries no adjudication row.
+      adjudication = { };
       tables =
         lib.mapAttrs (
           kind: rows: if kind == "edge" then rows else lib.filterAttrs (id: _: keptIds ? ${id}) rows
@@ -84,6 +86,7 @@ let
         // {
           edge = lib.filterAttrs (k: _: builtins.elem k keptKeys) ir.tables.edge;
           withdrawn = keptWithdrawn;
+          adjudication = { };
         };
       graph = lift (lib.genAttrs ir.labels (
         label: id: map (e: e.dst) (builtins.filter (e: e.label == label && e.src == id) keptEdges)

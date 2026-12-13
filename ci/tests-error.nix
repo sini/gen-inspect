@@ -92,6 +92,7 @@ let
     "a"
     "b"
   ];
+  adjudicationRefusal = "gen-inspect: the table 'adjudication' is refused by the witness-bearing query (`i.query`): its row is the stable-model criterion's statement about the whole program, which no node or edge key derives, so it has no why-provenance. Use `i.show` for the display without witnesses";
   withdrawnRefusal = "gen-inspect: the table 'withdrawn' is refused by the witness-bearing query (`i.query`): a withdrawn row exists because no derivation of its edge fired, which is non-monotone, so it has no why-provenance. Use `i.show` for the display without witnesses";
   ownTableSubject = kind: {
     register.${kind}.a = { };
@@ -102,10 +103,10 @@ let
   };
   ownTableRefusal =
     kind:
-    "gen-inspect: register kind(s) '${kind}' share a name with a table the IR itself publishes (edge, withdrawn, reaches); a kind is a table name, so the IR's table would silently replace it; rename the kind";
+    "gen-inspect: register kind(s) '${kind}' share a name with a table the IR itself publishes (edge, withdrawn, adjudication, reaches); a kind is a table name, so the IR's table would silently replace it; rename the kind";
 
   # `reaches` is known without being an IR table: the program route computes it.
-  knownTables = "belfry, chime, edge, peal, reaches, ringer, tocsin, withdrawn";
+  knownTables = "adjudication, belfry, chime, edge, peal, reaches, ringer, tocsin, withdrawn";
 
   # ── THE FIXTURE FOR THE IR DOOR ──
   # A reached edge that no rule derives and no relation declares: a labelled FACT at the published
@@ -1096,6 +1097,21 @@ in
     test-a-register-kind-named-reaches-is-refused-by-name = {
       expr = genInspect.materializeIr (ownTableSubject "reaches");
       expectedError.msg = exactly (ownTableRefusal "reaches");
+    };
+    test-a-register-kind-named-adjudication-is-refused-by-name = {
+      expr = genInspect.materializeIr (ownTableSubject "adjudication");
+      expectedError.msg = exactly (ownTableRefusal "adjudication");
+    };
+
+    # `adjudication` is refused by `i.query` in ANY position: no node or edge key derives its row, so
+    # a witness for it would be invented. `i.show` lists it (`ci/tests/adjudication.nix`).
+    test-query-refuses-adjudication-in-from = {
+      expr = admitted.inspector.query "SELECT outcome FROM adjudication";
+      expectedError.msg = exactly adjudicationRefusal;
+    };
+    test-query-refuses-adjudication-in-a-join = {
+      expr = admitted.inspector.query "SELECT e.src FROM edge e JOIN adjudication a ON e.label = a.outcome";
+      expectedError.msg = exactly adjudicationRefusal;
     };
   };
 }

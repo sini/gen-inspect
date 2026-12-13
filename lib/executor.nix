@@ -601,7 +601,8 @@ let
   # ORDER BY and LIMIT are outside SPJRU, and a LEFT JOIN's padded row exists because a match is
   # ABSENT, which is non-monotone; each is refused by name and sent to `i.show`. So is the
   # `withdrawn` table in ANY position, FROM or JOIN: its row exists because no derivation fired, and a
-  # node witness `annOf` would build for it is invented.
+  # node witness `annOf` would build for it is invented. And so is `adjudication`: its row is the
+  # criterion's statement about the whole program, which no node or edge key derives.
   #
   # `witness` is LAZY: grouping reads the selected columns only, so a caller who never forces it never
   # computes it. Forcing it is potentially exponential in the instance (CCT09 §2, "potentially
@@ -642,6 +643,8 @@ let
     builtins.deepSeq (ambiguityRefusals tables ast) (
       if builtins.elem "withdrawn" ([ ast.from.kind ] ++ map (j: j.kind) ast.joins) then
         refuse "the table 'withdrawn'" "a withdrawn row exists because no derivation of its edge fired, which is non-monotone, so it has no why-provenance"
+      else if builtins.elem "adjudication" ([ ast.from.kind ] ++ map (j: j.kind) ast.joins) then
+        refuse "the table 'adjudication'" "its row is the stable-model criterion's statement about the whole program, which no node or edge key derives, so it has no why-provenance"
       else if leftJoins != [ ] then
         refuse "LEFT JOIN" "a padded row exists because a match is absent, which is non-monotone, so it has no why-provenance"
       else if ast.orderBy != null then

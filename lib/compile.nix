@@ -115,12 +115,27 @@ let
     "label"
   ];
 
+  # `adjudication`'s too, for the same reason: a model with no adjudication has an empty table whose
+  # columns still answer. They are gen-program's record fields plus `valuation`.
+  adjudicationColumns = [
+    "outcome"
+    "valuation"
+    "contested"
+    "searched"
+    "candidatesTested"
+    "criterion"
+    "reason"
+    "ground"
+  ];
+
   columnsOf =
     ir: table:
     if table == "reaches" then
       reachesColumns
     else if table == "withdrawn" then
       withdrawnColumns
+    else if table == "adjudication" then
+      adjudicationColumns
     else
       lib.unique (
         builtins.concatMap (row: builtins.attrNames row) (builtins.attrValues ir.tables.${table})

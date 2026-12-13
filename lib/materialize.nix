@@ -14,8 +14,10 @@
 #                                                   — EVERY edge gen-program's `declined` yields is a key
 #   refutation : { rule = { head; pos; neg; }; body = [ { atom; verdict; sign; } ];
 #                  unusable = [ { atom; verdict; sign; } ]; }
-#   tables  : kind -> name -> { name; kind; <attrs splatted>; },  plus `edge` and `withdrawn` — the
-#             queryable rows
+#   adjudication : { model -> <the model's ADR-0020 adjudication record, as gen-program records it> }
+#                                                   — ONE key when the model records one, NONE when it does not
+#   tables  : kind -> name -> { name; kind; <attrs splatted>; },  plus `edge`, `withdrawn` and
+#             `adjudication` (the record's fields plus `valuation`) — the queryable rows
 #   kinds   : kind -> { name; }                     — what a `WHERE kind = '…'` resolves against
 #   labels  : [ label ]  (declared ++ derived)      — the door's known set for a label value
 #   graph   : a gen-scope evaluated scope over the SAME edge list (ADR-0012: one edge list), see `lift`
@@ -192,6 +194,7 @@ let
   ownTables = [
     "edge"
     "withdrawn"
+    "adjudication"
     "reaches"
   ];
 
@@ -385,6 +388,15 @@ let
       #   labelled declarations only, so the join is excluded here, before either the field or the
       #   table forms; a key cannot be in `edges` and in `withdrawn` at once.
       withdrawnDeclined = builtins.filter (e: !(origins ? ${keyOfRecord e})) declined;
+
+      # ★★ THE ADJUDICATION IS THE MODEL'S OWN ADR-0020 RECORD, READ AND NEVER RECOMPUTED. gen-program
+      #    makes it a required field of its result record: the stable-model criterion's outcome on the
+      #    program AS CONSTRUCTED, with what decided it. It is a statement about the whole program, not
+      #    a set of atoms, so it is one row and not a FALSE-set fold: ADR-0019's "listed, never ordered"
+      #    clause governs the atoms the model resolves false (`withdrawn`), and this row resolves no
+      #    atom. A model that records no adjudication (a graph subject has no program) yields NO row;
+      #    an invented one would read as an admission the criterion never made.
+      adjudication = lib.optionalAttrs (mdl ? adjudication) { model = mdl.adjudication; };
       withdrawn = lib.listToAttrs (
         map (
           e:
@@ -533,6 +545,12 @@ let
               };
             }) withdrawnDeclined
           );
+          # `valuation` labels the well-founded model the criterion read, off the record's own
+          # `contested` count: `two-valued` when it is total (no UNDEFINED atom), `three-valued` when
+          # the semantics' third value is present, which is when the outcome is a searched one.
+          adjudication = lib.mapAttrs (
+            _: a: a // { valuation = if a.contested == 0 then "two-valued" else "three-valued"; }
+          ) adjudication;
         };
 
       kinds = lib.mapAttrs (k: _: { name = k; }) nodeRegister;
@@ -568,6 +586,7 @@ let
           kinds
           labels
           withdrawn
+          adjudication
           ;
         origins = checked;
         graph = lift perLabel (map (n: n.id) nodes);
@@ -621,6 +640,7 @@ let
       ) perLabel;
       # No declaration is labelled, so gen-program's `reached` is `[ ]` without reading the model.
       declarations = [ ];
+      # No program, so no adjudication: the IR's `adjudication` table is empty, never a made-up row.
       model.verdict = _: "false";
       # Nothing is promoted, so the mint is empty.
       minted = {
