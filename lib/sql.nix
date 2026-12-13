@@ -835,15 +835,29 @@ let
 
       # LIMIT (optional)
       limitResult = parseLimit orderResult.rest;
+
+      # ★ NOTHING IS DROPPED. An aggregate (`COUNT(src)`) folds the rows into a value and this surface
+      #   answers rows, so a name applied to a parenthesis is refused BY NAME, before the clause parse
+      #   reports a stray '('. Text left after LIMIT (`GROUP BY`, `HAVING`, …) was silently ignored,
+      #   answering the query without its clause at exit 0; it is refused, naming its first token.
+      calls = builtins.filter (
+        n: (builtins.elemAt tokens n).type == "ident" && (builtins.elemAt tokens (n + 1)).type == "lparen"
+      ) (builtins.genList (n: n) (if tokens == [ ] then 0 else builtins.length tokens - 1));
+      trailing = limitResult.rest;
     in
-    {
-      select = selectResult.result;
-      from = fromResult.result;
-      joins = joinResult.result;
-      where = whereResult.result;
-      orderBy = orderResult.result;
-      limit = limitResult.result;
-    };
+    if calls != [ ] then
+      throw "sql-parser: unsupported construct '${(builtins.elemAt tokens (builtins.head calls)).value}(…)': an aggregate or function folds the rows into a value, and a query here answers rows; list the rows instead"
+    else if trailing != [ ] then
+      throw "sql-parser: unsupported text after the query, starting at '${toString (builtins.head trailing).value}'; GROUP BY, HAVING and any clause after LIMIT are not part of this surface"
+    else
+      {
+        select = selectResult.result;
+        from = fromResult.result;
+        joins = joinResult.result;
+        where = whereResult.result;
+        orderBy = orderResult.result;
+        limit = limitResult.result;
+      };
 
 in
 {

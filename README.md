@@ -164,7 +164,8 @@ well-founded proof tree, and choosing one needs stage information the engine doe
 
 **`withdrawn` and `whyNot` are the dual.** The IR's `withdrawn` field, and the `withdrawn` table
 (`src`, `dst`, `label`), hold every labelled edge whose every head the model resolves false:
-gen-program's `declined`, the false set published beside the edges. A withdrawn edge is not an edge:
+gen-program's `declined`, the false set published beside the edges, less any key that is an edge of
+the IR (a declared relation edge is a second support, so it holds). A withdrawn edge is not an edge:
 it is in no `edges`, `origins` or `edge` row and no renderer draws it. `i.whyNot` answers a withdrawn
 edge key, or a `reaches` atom that does not hold, with every rule of the atom, each carrying its whole
 `body` and `unusable`, the body literals false in the model (a witness of unusability, Van Gelder,
@@ -181,7 +182,10 @@ i.whyNot (builtins.toJSON [ "rings" "hemony" "bourdon" ])
 An atom that holds is refused by name, naming `why`, and a `dst` outside the relata is refused with
 the known set, so a typo never reads as "no rule derives it". `i.query` refuses `withdrawn` in any
 position, `JOIN` included, on the `LEFT JOIN` ground: a withdrawn row exists because no derivation
-fired, which is non-monotone, so it has no why-provenance; `i.show` answers it. Like `why`, `whyNot`
+fired, which is non-monotone, so it has no why-provenance; `i.show` lists it. The false set explains
+an absence and is never ordered, counted or folded over, so `i.show` refuses `ORDER BY` over
+`withdrawn` by name. An aggregate (`COUNT(src)`) and any text after the query (`GROUP BY`,
+`HAVING`) are refused by name on every table, never dropped. Like `why`, `whyNot`
 is one step. A register kind named `edge`, `withdrawn` or `reaches` is refused by name, because the
 IR's own table of that name would replace it.
 

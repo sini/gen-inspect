@@ -575,10 +575,21 @@ let
       # Project columns
       orderedRows = map (item: projectRow item.aliases item.row ast.select) orderedItems;
 
+      # ★ THE FALSE SET IS LISTED, NEVER ORDERED. A withdrawn row explains an absence; a consumer of
+      #   the false set chooses an empty answer's branch with it and never folds, counts or orders over
+      #   it, so `ORDER BY` over a query that names `withdrawn` is refused by name. A plain listing
+      #   (the canonical row order, no `ORDER BY`) is served.
+      namesWithdrawn = builtins.elem "withdrawn" ([ ast.from.kind ] ++ map (j: j.kind) ast.joins);
+
       # LIMIT
       limitedRows = if ast.limit == null then orderedRows else lib.take ast.limit orderedRows;
     in
-    builtins.deepSeq (ambiguityRefusals fleet ast) limitedRows;
+    builtins.deepSeq (ambiguityRefusals fleet ast) (
+      if namesWithdrawn && ast.orderBy != null then
+        throw "gen-inspect: ORDER BY over the table 'withdrawn' is refused: a withdrawn row explains an absence, and the false set is listed, never ordered, counted or folded over; list its rows without ORDER BY"
+      else
+        limitedRows
+    );
 
   # ── THE WITNESS-BEARING ENTRY ──
   # SPJRU only (Cheney, Chiticariu & Tan 2009 Prop 5.7). Each output row is one DISTINCT projected

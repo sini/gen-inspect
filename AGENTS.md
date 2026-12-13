@@ -59,8 +59,8 @@ the positional `render.<r> ir` is refused by name.
   in the queryable projection (`checkedColumn`): a string equal to the canonical id/kind serves, any
   other copy is refused by name where the column is read, and nothing is forced where it is not.
   The `withdrawn` field and table are gen-program's `(ruleEdges model declarations).declined`, the
-  false set, never `candidates − reached` (which lists an included promotion's incident edges); a
-  withdrawn edge enters no edge field, fold or renderer. A register kind named `edge`, `withdrawn` or
+  false set less any key that is an edge of the IR, never `candidates − reached` (which lists an
+  included promotion's incident edges); a withdrawn edge enters no edge field, fold or renderer. A register kind named `edge`, `withdrawn` or
   `reaches` is refused by name.
 - **`extras.nix`** — gen-prelude plus the seven names the copied parser needs. **Not nixpkgs `lib`.**
 - **`sql.nix`** / **`executor.nix`** — COPIES from `gen-scope/examples/sql-schema` at gen-scope
@@ -71,6 +71,9 @@ the positional `render.<r> ir` is refused by name.
   a table; `why` (one-step, body-checked witnesses) and its dual `whyNot` (one-step refutations, each
   rule's unusable literals, VGRS 1991 Def 3.1; an atom that holds and a `dst` outside the relata are
   refused by name); the permanent path-enumeration refusal.
+- **`sql.nix`** refuses by name an aggregate (`COUNT(…)`) and any text after the query (`GROUP BY`,
+  `HAVING`), which it once dropped at exit 0; **`executor.nix`**'s `evalQuery` refuses `ORDER BY` over
+  `withdrawn` (the false set is listed, never ordered).
 - **`door.nix`** — unknown table, unknown column, unknown label, kind and `via` value, unknown `src`
   on a `reaches` query, unknown or duplicate qualifier (a FROM/JOIN item's qualifier is its alias,
   else its table name).

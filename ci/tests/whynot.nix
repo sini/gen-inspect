@@ -114,6 +114,53 @@ let
     minted = promotingMinted;
   };
 
+  # ── THE OVERLAP SUBJECT (the landing gate's C1) ──
+  # `reach:a:b` is labelled and blocked by the fact `stop`, so gen-program declines its edge; with
+  # `declared` the same edge is also a declared relation, a second support, so it holds.
+  overlapDeclarations = [
+    {
+      head = "stop";
+      relata = [ ];
+    }
+    {
+      head = "reach:a:b";
+      neg = [ "stop" ];
+      relata = [
+        "a"
+        "b"
+      ];
+      label = "reach";
+    }
+  ];
+  overlapOf =
+    declared:
+    genInspect.mkInspector {
+      register.v = {
+        a = { };
+        b = { };
+      };
+      relations = if declared then { reach.a = [ "b" ]; } else { };
+      declarations = overlapDeclarations;
+      model = genProgram.model {
+        program = genProgram.program [
+          "a"
+          "b"
+        ] overlapDeclarations;
+        interpretation = [ ];
+        prior = null;
+        complete = true;
+      };
+      minted = {
+        nodes = { };
+        edges = [ ];
+      };
+    };
+  overlapKey = builtins.toJSON [
+    "reach"
+    "a"
+    "b"
+  ];
+
   # ── IR′ CARRY ──
   keepOnly = ids: W.select (genSelect.anyOf (map (id: genSelect.attrs { name = id; }) ids));
 in
@@ -298,6 +345,50 @@ in
         from = [ { src = "hemony"; } ];
         join = [ { dst = "bourdon"; } ];
       };
+    };
+
+    # The landing gate's C1: an edge of the IR is never withdrawn. Declared too, the declined edge
+    # holds and is in neither the field nor the table; the control without the declaration withdraws it.
+    test-w1-a-declared-edge-a-rule-declines-is-not-withdrawn = {
+      expr =
+        map
+          (
+            d:
+            let
+              f = (overlapOf d).facts;
+            in
+            {
+              withdrawn = builtins.attrNames f.withdrawn;
+              table = builtins.attrNames f.tables.withdrawn;
+              edge = f.tables.edge ? ${overlapKey};
+            }
+          )
+          [
+            true
+            false
+          ];
+      expected = [
+        {
+          withdrawn = [ ];
+          table = [ ];
+          edge = true;
+        }
+        {
+          withdrawn = [ overlapKey ];
+          table = [ overlapKey ];
+          edge = false;
+        }
+      ];
+    };
+    # The false set is listed, never ordered: the plain listing is served (W1); ORDER BY is served on
+    # the edge table, the control for its refusal over `withdrawn` (error plane).
+    test-p1-control-order-by-is-served-on-the-edge-table = {
+      expr = W.show "SELECT dst FROM edge WHERE label = 'enrolled' ORDER BY dst";
+      expected = [
+        { dst = "chiming"; }
+        { dst = "chiming"; }
+        { dst = "full-circle"; }
+      ];
     };
 
     # ── C3 control: a kind that is not one of the IR's own table names keeps its own table ──

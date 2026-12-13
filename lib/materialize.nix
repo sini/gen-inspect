@@ -379,6 +379,12 @@ let
       #    `reached` excludes by design, so that subtraction lists edges of an included node.
       #    A withdrawn edge is not an edge: it enters no fold, count or walk of the IR. A key with
       #    several heads lists every head's refutations (each head is false).
+      # ★ AN EDGE OF THE IR IS NEVER WITHDRAWN. A declared relation edge (or a minted one) with the
+      #   key of a declined labelled edge has a second, independent support, so the edge holds: the
+      #   same partition gen-program applies to two heads of one edge. `declined` ranges over the
+      #   labelled declarations only, so the join is excluded here, before either the field or the
+      #   table forms; a key cannot be in `edges` and in `withdrawn` at once.
+      withdrawnDeclined = builtins.filter (e: !(origins ? ${keyOfRecord e})) declined;
       withdrawn = lib.listToAttrs (
         map (
           e:
@@ -392,7 +398,7 @@ let
               rules = builtins.concatMap refutationsOf (lib.unique (map (d: d.head) headsByKey.${key}));
             };
           }
-        ) declined
+        ) withdrawnDeclined
       );
 
       # ★ `derivations` IS A LIST. Recursion produces multiply-derived atoms BY CONSTRUCTION — that
@@ -525,7 +531,7 @@ let
                 dst = e.to;
                 inherit (e) label;
               };
-            }) declined
+            }) withdrawnDeclined
           );
         };
 

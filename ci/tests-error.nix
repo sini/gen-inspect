@@ -52,6 +52,46 @@ let
       s
       d
     ];
+  overlapDeclarations = [
+    {
+      head = "stop";
+      relata = [ ];
+    }
+    {
+      head = "reach:a:b";
+      neg = [ "stop" ];
+      relata = [
+        "a"
+        "b"
+      ];
+      label = "reach";
+    }
+  ];
+  # The landing gate's overlap subject, declared too: the declined edge holds (controls in
+  # `./tests/whynot.nix`).
+  overlapInspector = genInspect.mkInspector {
+    register.v = {
+      a = { };
+      b = { };
+    };
+    relations.reach.a = [ "b" ];
+    declarations = overlapDeclarations;
+    model = genProgram.model {
+      program = genProgram.program [
+        "a"
+        "b"
+      ] overlapDeclarations;
+      interpretation = [ ];
+      prior = null;
+      complete = true;
+    };
+    minted = emptyMint;
+  };
+  overlapKey = builtins.toJSON [
+    "reach"
+    "a"
+    "b"
+  ];
   withdrawnRefusal = "gen-inspect: the table 'withdrawn' is refused by the witness-bearing query (`i.query`): a withdrawn row exists because no derivation of its edge fired, which is non-monotone, so it has no why-provenance. Use `i.show` for the display without witnesses";
   ownTableSubject = kind: {
     register.${kind}.a = { };
@@ -1006,6 +1046,28 @@ in
     test-query-refuses-withdrawn-in-a-join = {
       expr = withdrawn.inspector.query "SELECT w.dst FROM edge e JOIN withdrawn w ON e.src = w.src WHERE e.dst = 'chiming'";
       expectedError.msg = exactly withdrawnRefusal;
+    };
+    # The landing gate's C1: a declared edge a rule declines holds, so whyNot refuses it as an edge.
+    test-whynot-refuses-a-declared-edge-a-rule-declines = {
+      expr = overlapInspector.whyNot overlapKey;
+      expectedError.msg = exactly "gen-inspect: '${overlapKey}' is an edge of the IR, so it holds; ask `why` for its derivation";
+    };
+    # P1 (ADR-0019's consumer clause): the false set is never ordered, counted or folded over.
+    test-show-refuses-order-by-over-withdrawn = {
+      expr = withdrawn.inspector.show "SELECT src FROM withdrawn ORDER BY dst";
+      expectedError.msg = exactly "gen-inspect: ORDER BY over the table 'withdrawn' is refused: a withdrawn row explains an absence, and the false set is listed, never ordered, counted or folded over; list its rows without ORDER BY";
+    };
+    test-show-refuses-order-by-over-a-join-on-withdrawn = {
+      expr = withdrawn.inspector.show "SELECT w.dst FROM edge e JOIN withdrawn w ON e.src = w.src ORDER BY w.dst";
+      expectedError.msg = exactly "gen-inspect: ORDER BY over the table 'withdrawn' is refused: a withdrawn row explains an absence, and the false set is listed, never ordered, counted or folded over; list its rows without ORDER BY";
+    };
+    test-an-aggregate-is-refused-by-name = {
+      expr = withdrawn.inspector.show "SELECT COUNT(src) FROM withdrawn";
+      expectedError.msg = exactly "sql-parser: unsupported construct 'COUNT(…)': an aggregate or function folds the rows into a value, and a query here answers rows; list the rows instead";
+    };
+    test-a-group-by-is-refused-by-name-not-dropped = {
+      expr = withdrawn.inspector.show "SELECT src FROM withdrawn GROUP BY src";
+      expectedError.msg = exactly "sql-parser: unsupported text after the query, starting at 'GROUP'; GROUP BY, HAVING and any clause after LIMIT are not part of this surface";
     };
     # C3: a register kind named for one of the IR's own tables would be silently replaced by it.
     test-a-register-kind-named-edge-is-refused-by-name = {
