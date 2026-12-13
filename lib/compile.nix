@@ -49,6 +49,7 @@
   scope,
   program,
   witnesses,
+  refutations,
   qualifierOf,
   canonWitness,
 }:
@@ -106,10 +107,20 @@ let
     "why"
   ];
 
+  # `withdrawn`'s are declared too: an empty table still has its columns, and a door that read them
+  # off rows would refuse `SELECT src FROM withdrawn` on a subject that withdraws nothing.
+  withdrawnColumns = [
+    "src"
+    "dst"
+    "label"
+  ];
+
   columnsOf =
     ir: table:
     if table == "reaches" then
       reachesColumns
+    else if table == "withdrawn" then
+      withdrawnColumns
     else
       lib.unique (
         builtins.concatMap (row: builtins.attrNames row) (builtins.attrValues ir.tables.${table})
@@ -236,10 +247,11 @@ let
       # over the decoded keys (`v1`/`v10`).
       witnessOf = a: canonWitness (map (map builtins.fromJSON) provenance.annotations.${a});
       # A query program's fact IS a witness: the base case `["reaches",v,s,s]` fires vacuously.
-      derivationsOf = witnesses {
+      queryRules = {
         inherit (prog) rules;
         inherit (model) verdict;
-      } (_: true);
+      };
+      derivationsOf = witnesses queryRules (_: true);
       held = builtins.concatMap (
         via:
         builtins.concatMap (
@@ -275,6 +287,8 @@ let
     in
     {
       rows = lib.listToAttrs rows;
+      inherit (model) verdict;
+      refutationsOf = refutations queryRules (_: true);
       annotations = lib.listToAttrs (
         map (h: lib.nameValuePair h.name (witnessOf (atom h.via h.s h.d))) held
       );
@@ -379,51 +393,108 @@ let
     in
     if hit != [ ] then refuse (lib.head hit) else route ir ast;
 
+  # Only a JSON list is an atom: a colon-joined string is not parsed, because it cannot say where
+  # one id ends and the next begins. `fromJSON` errors are not catchable, so the whole string is
+  # matched against the canonical `toJSON` of a four-string list first. The regex ends in a bare
+  # `]` (`\]` is not a valid escape in every dialect), and `ctl` is the raw control range
+  # U+0001-U+001F, which `toJSON` always escapes and `fromJSON` refuses unescaped; the escapes
+  # admitted are the ones `toJSON` emits, so no surrogate or NUL escape reaches `fromJSON`.
+  parseAtom =
+    a:
+    let
+      ctl = builtins.fromJSON ''"\u0001-\u001f"'';
+      jstr = ''"([^"\\${ctl}]|\\(["\\nrt]|u00([0-9a-fA-F][1-9a-fA-F]|[1-9a-fA-F]0)))*"'';
+      canonical = "\\[${jstr}(,${jstr}){3}]";
+      parsed = if builtins.match canonical a != null then builtins.fromJSON a else null;
+    in
+    if
+      builtins.isList parsed
+      && lib.length parsed == 4
+      && lib.head parsed == "reaches"
+      && builtins.all builtins.isString parsed
+    then
+      {
+        via = lib.elemAt parsed 1;
+        s = lib.elemAt parsed 2;
+        d = lib.elemAt parsed 3;
+      }
+    else
+      null;
+
+  # The via and src doors, shared by `why` and `whyNot`: refused with the known set.
+  checkViaSrc =
+    ir: p:
+    if !(builtins.elem p.via (vias ir)) then
+      throw "gen-inspect: unknown via '${p.via}'; known: ${builtins.concatStringsSep ", " (vias ir)}"
+    else if !(builtins.elem p.s (domain ir)) then
+      throw "gen-inspect: unknown src '${p.s}'; known: ${builtins.concatStringsSep ", " (domain ir)}"
+    else
+      p;
+
   # `i.why <atom>`: an IR key answers its `origin`; a `reaches` atom that holds answers the query
   # program's derivations for its `(via, src)`; anything else is refused by name.
   why =
     ir: a:
     let
-      # Only a JSON list is an atom: a colon-joined string is not parsed, because it cannot say where
-      # one id ends and the next begins. `fromJSON` errors are not catchable, so the whole string is
-      # matched against the canonical `toJSON` of a four-string list first. The regex ends in a bare
-      # `]` (`\]` is not a valid escape in every dialect), and `ctl` is the raw control range
-      # U+0001-U+001F, which `toJSON` always escapes and `fromJSON` refuses unescaped; the escapes
-      # admitted are the ones `toJSON` emits, so no surrogate or NUL escape reaches `fromJSON`.
-      ctl = builtins.fromJSON ''"\u0001-\u001f"'';
-      jstr = ''"([^"\\${ctl}]|\\(["\\nrt]|u00([0-9a-fA-F][1-9a-fA-F]|[1-9a-fA-F]0)))*"'';
-      canonical = "\\[${jstr}(,${jstr}){3}]";
-      parsed = if builtins.match canonical a != null then builtins.fromJSON a else null;
-      isAtom =
-        builtins.isList parsed
-        && lib.length parsed == 4
-        && lib.head parsed == "reaches"
-        && builtins.all builtins.isString parsed;
-      via = lib.elemAt parsed 1;
-      s = lib.elemAt parsed 2;
+      p = parseAtom a;
       k = builtins.toJSON [
-        via
-        s
-        (lib.elemAt parsed 3)
+        p.via
+        p.s
+        p.d
       ];
       rel =
         (ground ir {
-          viaSet = [ via ];
-          srcSet = [ s ];
+          viaSet = [ p.via ];
+          srcSet = [ p.s ];
         }).rows;
     in
     if ir.origins ? ${a} then
       ir.origins.${a}
-    else if !isAtom then
+    else if p == null then
       throw "gen-inspect: '${a}' is neither an IR edge key nor a reaches atom"
-    else if !(builtins.elem via (vias ir)) then
-      throw "gen-inspect: unknown via '${via}'; known: ${builtins.concatStringsSep ", " (vias ir)}"
-    else if !(builtins.elem s (domain ir)) then
-      throw "gen-inspect: unknown src '${s}'; known: ${builtins.concatStringsSep ", " (domain ir)}"
-    else if rel ? ${k} then
-      rel.${k}.why
     else
-      throw "gen-inspect: '${a}' does not hold, so it has no derivation";
+      builtins.seq (checkViaSrc ir p) (
+        if rel ? ${k} then
+          rel.${k}.why
+        else
+          throw "gen-inspect: '${a}' does not hold, so it has no derivation"
+      );
+
+  # `i.whyNot <atom>`: THE DUAL OF `why`, over the same address space. A withdrawn edge key answers
+  # its refutations; a `reaches` atom that does not hold answers every rule of the query program with
+  # that head, each with its unusable literals (VGRS 1991 Def 3.1, `refutations` in
+  # `./materialize.nix`). An atom that holds is refused by name and sent to `why`.
+  #
+  # ★ THE dst DOOR IS LOAD-BEARING. A mistyped dst grounds no rule, so without the door it reads as
+  #   the legitimate "no rule derives it" answer, `rules = [ ]`, at exit 0.
+  whyNot =
+    ir: a:
+    let
+      p = parseAtom a;
+      g = ground ir {
+        viaSet = [ p.via ];
+        srcSet = [ p.s ];
+      };
+      at = atom p.via p.s p.d;
+    in
+    if ir.withdrawn ? ${a} then
+      ir.withdrawn.${a}
+    else if ir.origins ? ${a} then
+      throw "gen-inspect: '${a}' is an edge of the IR, so it holds; ask `why` for its derivation"
+    else if p == null then
+      throw "gen-inspect: '${a}' is neither a withdrawn edge key nor a reaches atom"
+    else
+      builtins.seq (checkViaSrc ir p) (
+        if !(builtins.elem p.d (domain ir)) then
+          throw "gen-inspect: unknown dst '${p.d}'; known: ${builtins.concatStringsSep ", " (domain ir)}"
+        else if g.verdict at == "true" then
+          throw "gen-inspect: '${a}' holds; ask `why` for its derivation"
+        else
+          {
+            kind = "query";
+            rules = g.refutationsOf at;
+          }
+      );
 in
 {
   inherit
@@ -434,6 +505,7 @@ in
     domain
     vias
     why
+    whyNot
     ;
   reservedNames = builtins.attrNames reserved;
 }

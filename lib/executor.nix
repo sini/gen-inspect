@@ -584,7 +584,9 @@ let
   # SPJRU only (Cheney, Chiticariu & Tan 2009 Prop 5.7). Each output row is one DISTINCT projected
   # tuple, `{ <cols>; witness; }`, whose witness is the sum over the items that project to it.
   # ORDER BY and LIMIT are outside SPJRU, and a LEFT JOIN's padded row exists because a match is
-  # ABSENT, which is non-monotone; each is refused by name and sent to `i.show`.
+  # ABSENT, which is non-monotone; each is refused by name and sent to `i.show`. So is the
+  # `withdrawn` table in ANY position, FROM or JOIN: its row exists because no derivation fired, and a
+  # node witness `annOf` would build for it is invented.
   #
   # `witness` is LAZY: grouping reads the selected columns only, so a caller who never forces it never
   # computes it. Forcing it is potentially exponential in the instance (CCT09 §2, "potentially
@@ -623,7 +625,9 @@ let
     # A NAME is refused before a CONSTRUCT, the order `door` and `compile` keep: an ambiguous column
     # is the same refusal on both entries, whatever clause carries it.
     builtins.deepSeq (ambiguityRefusals tables ast) (
-      if leftJoins != [ ] then
+      if builtins.elem "withdrawn" ([ ast.from.kind ] ++ map (j: j.kind) ast.joins) then
+        refuse "the table 'withdrawn'" "a withdrawn row exists because no derivation of its edge fired, which is non-monotone, so it has no why-provenance"
+      else if leftJoins != [ ] then
         refuse "LEFT JOIN" "a padded row exists because a match is absent, which is non-monotone, so it has no why-provenance"
       else if ast.orderBy != null then
         refuse "ORDER BY" "an order is outside SPJRU, whose answer is a set"

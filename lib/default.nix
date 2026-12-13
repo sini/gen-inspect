@@ -62,7 +62,7 @@ let
   };
   compile = import ./compile.nix {
     inherit lib scope program;
-    inherit (materialize) witnesses;
+    inherit (materialize) witnesses refutations;
     inherit (executor) qualifierOf canonWitness;
   };
   door = import ./door.nix {

@@ -58,6 +58,11 @@ let
           e.dst
         ];
       keptKeys = map keyOf keptEdges;
+      # A withdrawn row survives under the edge rule, iff both its endpoints do; the field and the
+      # table are carried together.
+      keptWithdrawn = lib.filterAttrs (
+        _: r: builtins.elem r.src ids && builtins.elem r.dst ids
+      ) ir.tables.withdrawn;
       keptIds = builtins.listToAttrs (
         map (id: {
           name = id;
@@ -71,12 +76,14 @@ let
       edges = keptEdges;
       # Carried forward, not recomputed — the gate-3 seam above.
       origins = lib.filterAttrs (k: _: builtins.elem k keptKeys) ir.origins;
+      withdrawn = lib.filterAttrs (k: _: keptWithdrawn ? ${k}) ir.withdrawn;
       tables =
         lib.mapAttrs (
           kind: rows: if kind == "edge" then rows else lib.filterAttrs (id: _: keptIds ? ${id}) rows
         ) ir.tables
         // {
           edge = lib.filterAttrs (k: _: builtins.elem k keptKeys) ir.tables.edge;
+          withdrawn = keptWithdrawn;
         };
       graph = lift (lib.genAttrs ir.labels (
         label: id: map (e: e.dst) (builtins.filter (e: e.label == label && e.src == id) keptEdges)

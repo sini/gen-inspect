@@ -117,6 +117,7 @@ in
         "select"
         "show"
         "why"
+        "whyNot"
       ];
     };
 

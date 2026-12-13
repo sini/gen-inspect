@@ -69,12 +69,16 @@ let
     // {
       inherit nodes edges;
       origins = lib.filterAttrs (k: _: edgeKeys ? ${k}) ir.origins;
+      # No witness names a withdrawn key (`i.query` refuses the table), so the IR′ keeps none: the
+      # field and the table are emptied together.
+      withdrawn = { };
       tables =
         lib.mapAttrs (
           kind: rows: if kind == "edge" then rows else lib.filterAttrs (id: _: isKeptNode kind id) rows
         ) ir.tables
         // {
           edge = lib.filterAttrs (k: _: edgeKeys ? ${k}) ir.tables.edge;
+          withdrawn = { };
         };
       graph = materialize.lift (lib.genAttrs ir.labels (
         label: id: map (e: e.dst) (builtins.filter (e: e.label == label && e.src == id) edges)
@@ -125,6 +129,10 @@ let
 
       # THE DERIVATION OF ONE ATOM: an IR key's `origin`, or a `reaches` atom's one-step witnesses.
       why = compile.why facts;
+
+      # ITS DUAL, THE REFUTATION OF ONE ATOM THAT DOES NOT HOLD: a withdrawn edge key's refutations,
+      # or a `reaches` atom's rules, each with the body literals false in the model.
+      whyNot = compile.whyNot facts;
 
       # THE PROGRAMMATIC ENTRY — the same path with no text stage, and therefore no door: a selector
       # is a VALUE built from gen-select's constructors, so there is no name to mistype and nothing

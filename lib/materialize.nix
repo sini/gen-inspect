@@ -10,7 +10,12 @@
 #   origin  : { kind = "declaration"; site; }
 #           | { kind = "rule"; derivations = [ { rule  = { head; pos; neg; };
 #                                                  fired = [ { atom; verdict; sign; } ]; } ]; }
-#   tables  : kind -> name -> { name; kind; <attrs splatted>; },  plus `edge` — the queryable rows
+#   withdrawn : { "[label,src,dst]" -> { kind = "rule"; rules = [ refutation ]; } }
+#                                                   — EVERY edge gen-program's `declined` yields is a key
+#   refutation : { rule = { head; pos; neg; }; body = [ { atom; verdict; sign; } ];
+#                  unusable = [ { atom; verdict; sign; } ]; }
+#   tables  : kind -> name -> { name; kind; <attrs splatted>; },  plus `edge` and `withdrawn` — the
+#             queryable rows
 #   kinds   : kind -> { name; }                     — what a `WHERE kind = '…'` resolves against
 #   labels  : [ label ]  (declared ++ derived)      — the door's known set for a label value
 #   graph   : a gen-scope evaluated scope over the SAME edge list (ADR-0012: one edge list), see `lift`
@@ -124,35 +129,71 @@ let
   # ONE CONSTRUCTION FOR BOTH PROGRAMS: the subject's rule program (an edge's origin) and the query
   # program `./compile.nix` builds for `reaches`. `keep` is the caller's rule filter; a fact's empty
   # body fires vacuously, and whether a fact counts as a witness is the caller's judgement.
+  firesUnder =
+    verdict: r:
+    builtins.all (a: verdict a == "true") (r.pos or [ ])
+    && builtins.all (a: verdict a == "false") (r.neg or [ ]);
+  firedTuple =
+    verdict: r:
+    map (a: {
+      atom = a;
+      verdict = verdict a;
+      sign = "pos";
+    }) (r.pos or [ ])
+    ++ map (a: {
+      atom = a;
+      verdict = verdict a;
+      sign = "neg";
+    }) (r.neg or [ ]);
+  ruleOf = r: {
+    inherit (r) head;
+    pos = r.pos or [ ];
+    neg = r.neg or [ ];
+  };
+
   witnesses =
     { rules, verdict }:
     keep: atom:
-    let
-      firesUnder =
-        r:
-        builtins.all (a: verdict a == "true") (r.pos or [ ])
-        && builtins.all (a: verdict a == "false") (r.neg or [ ]);
-      firedTuple =
-        r:
-        map (a: {
-          atom = a;
-          verdict = verdict a;
-          sign = "pos";
-        }) (r.pos or [ ])
-        ++ map (a: {
-          atom = a;
-          verdict = verdict a;
-          sign = "neg";
-        }) (r.neg or [ ]);
-    in
     map (r: {
-      rule = {
-        inherit (r) head;
-        pos = r.pos or [ ];
-        neg = r.neg or [ ];
-      };
-      fired = firedTuple r;
-    }) (builtins.filter (r: r.head == atom && keep r && firesUnder r) rules);
+      rule = ruleOf r;
+      fired = firedTuple verdict r;
+    }) (builtins.filter (r: r.head == atom && keep r && firesUnder verdict r) rules);
+
+  # ── REFUTATIONS: THE DUAL, VGRS 1991 Def 3.1 ──
+  # "A literal that makes (1) or (2) above true is called a witness of unusability for rule R":
+  # (1) a body literal false in the interpretation. At the well-founded model I∞ the false atoms are
+  # an unfounded set, so p is false in I∞ iff every ground rule with head p has a body literal false
+  # in I∞ (derived from Def 3.1 and the fixed point I∞ = W_P(I∞); the cells measure it). A
+  # refutation is one rule of `atom` that does not fire: its whole body, and `unusable`, the literals
+  # false in the model (a positive literal whose verdict is "false", a negative one whose verdict is
+  # "true"). ONE STEP and never unfolded, as `witnesses` is: a stage-indexed refutation tree needs the
+  # stage of each negative literal, which the engine does not publish. The scope of the completeness
+  # is the rules handed in, the subject's declarations, as `witnesses`' is.
+  refutations =
+    { rules, verdict }:
+    keep: atom:
+    map (
+      r:
+      let
+        body = firedTuple verdict r;
+      in
+      {
+        rule = ruleOf r;
+        inherit body;
+        unusable = builtins.filter (
+          l: if l.sign == "pos" then l.verdict == "false" else l.verdict == "true"
+        ) body;
+      }
+    ) (builtins.filter (r: r.head == atom && keep r && !(firesUnder verdict r)) rules);
+
+  # The table names the IR itself publishes, and `reaches`, which the program route computes. A
+  # register kind of one of these names would be silently replaced by the IR's own table, so it is
+  # refused by name instead.
+  ownTables = [
+    "edge"
+    "withdrawn"
+    "reaches"
+  ];
 
   materializeIr =
     subject:
@@ -175,10 +216,12 @@ let
       # A rule program's FACT is a declaration and carries a declaration origin, so only a rule with
       # a body is a rule witness. The filter sits HERE, at this call site, and not in `witnesses`.
       bodied = r: (r.pos or [ ]) != [ ] || (r.neg or [ ]) != [ ];
-      witnessesOf = witnesses {
+      subjectRules = {
         rules = map program.rule declarations;
         inherit (mdl) verdict;
-      } bodied;
+      };
+      witnessesOf = witnesses subjectRules bodied;
+      refutationsOf = refutations subjectRules bodied;
 
       # ★★ THE RULE EDGES ARE gen-program's `reached`, NEVER AN ATOM PARSED HERE. A declaration's
       #    `label` names the edge its head denotes, `{ from = relata[0]; to = relata[1]; label; }`,
@@ -188,7 +231,7 @@ let
       #    `trueAtoms` instead dropped an undefined head at exit 0, because it is in no list of true
       #    atoms, so no edge and no door ever saw it.
       ruled = program.ruleEdges mdl declarations;
-      inherit (ruled) reached;
+      inherit (ruled) reached declined;
 
       # The origin's join back to the heads. An edge is a property of the membership, and gen-program
       # collapses agreeing heads into one edge, so one key may carry several heads, and its
@@ -320,15 +363,36 @@ let
         dst = builtins.elemAt d.relata 1;
       };
       headsByKey = builtins.groupBy (d: keyOf (edgeOf d)) labelled;
-      reachedKeys = lib.unique (
+      keyOfRecord =
+        e:
+        keyOf {
+          inherit (e) label;
+          src = e.from;
+          dst = e.to;
+        };
+      reachedKeys = lib.unique (map keyOfRecord reached);
+
+      # ★★ THE WITHDRAWN EDGES ARE gen-program's `declined`, ADR-0019's FALSE set, NEVER A SUBTRACTION
+      #    HERE. `declined` is the labelled edges whose every head the model resolves false, so it and
+      #    `reached` partition the labelled edges under the same refusals. `ruled.candidates − reached`
+      #    is NOT this set: `candidates` also holds an included promotion's incident edges, which
+      #    `reached` excludes by design, so that subtraction lists edges of an included node.
+      #    A withdrawn edge is not an edge: it enters no fold, count or walk of the IR. A key with
+      #    several heads lists every head's refutations (each head is false).
+      withdrawn = lib.listToAttrs (
         map (
           e:
-          keyOf {
-            inherit (e) label;
-            src = e.from;
-            dst = e.to;
+          let
+            key = keyOfRecord e;
+          in
+          {
+            name = key;
+            value = {
+              kind = "rule";
+              rules = builtins.concatMap refutationsOf (lib.unique (map (d: d.head) headsByKey.${key}));
+            };
           }
-        ) reached
+        ) declined
       );
 
       # ★ `derivations` IS A LIST. Recursion produces multiply-derived atoms BY CONSTRUCTION — that
@@ -453,9 +517,20 @@ let
               };
             }) edges
           );
+          withdrawn = lib.listToAttrs (
+            map (e: {
+              name = keyOfRecord e;
+              value = {
+                src = e.from;
+                dst = e.to;
+                inherit (e) label;
+              };
+            }) declined
+          );
         };
 
       kinds = lib.mapAttrs (k: _: { name = k; }) nodeRegister;
+      ownNamed = builtins.filter (k: builtins.elem k ownTables) (builtins.attrNames nodeRegister);
 
       # ★ `perLabel` is an attrset of ACCESSORS, label -> (id -> [targets]), NOT an edge list. The
       #   wrong shape fails LAZILY — a flat edge list here leaves `nodes` reading its full count at
@@ -474,6 +549,10 @@ let
           map (id: "'${id}' is of kind(s) ${builtins.concatStringsSep ", " (kindsOf id)}") twoKinds
         )
       }; a node is keyed by its id, so the kinds must not share one"
+    else if ownNamed != [ ] then
+      throw "gen-inspect: register kind(s) ${
+        builtins.concatStringsSep ", " (map (k: "'${k}'") ownNamed)
+      } share a name with a table the IR itself publishes (${builtins.concatStringsSep ", " ownTables}); a kind is a table name, so the IR's table would silently replace it; rename the kind"
     else
       {
         inherit
@@ -482,6 +561,7 @@ let
           tables
           kinds
           labels
+          withdrawn
           ;
         origins = checked;
         graph = lift perLabel (map (n: n.id) nodes);
@@ -549,6 +629,8 @@ in
     graphSubject
     keyOf
     witnesses
+    refutations
+    ownTables
     lift
     ;
   inherit fromGraphWith;

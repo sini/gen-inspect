@@ -205,6 +205,7 @@ in
           "peal"
           "ringer"
           "tocsin"
+          "withdrawn"
         ];
         tocsinColumns = [
           "belfry"

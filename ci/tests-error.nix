@@ -25,6 +25,7 @@
   genScope,
   genPrelude,
   admitted,
+  withdrawn,
   ...
 }:
 let
@@ -36,8 +37,35 @@ let
 
   q = admitted.inspector.query;
 
+  # ── WHY-NOT (the controls are in `./tests/whynot.nix`) ──
+  whyNotA = admitted.inspector.whyNot;
+  ringsKey = builtins.toJSON [
+    "rings"
+    "hemony"
+    "bourdon"
+  ];
+  reachesAtom =
+    s: d:
+    builtins.toJSON [
+      "reaches"
+      "*"
+      s
+      d
+    ];
+  withdrawnRefusal = "gen-inspect: the table 'withdrawn' is refused by the witness-bearing query (`i.query`): a withdrawn row exists because no derivation of its edge fired, which is non-monotone, so it has no why-provenance. Use `i.show` for the display without witnesses";
+  ownTableSubject = kind: {
+    register.${kind}.a = { };
+    relations = { };
+    declarations = [ ];
+    model.verdict = _: "false";
+    minted = emptyMint;
+  };
+  ownTableRefusal =
+    kind:
+    "gen-inspect: register kind(s) '${kind}' share a name with a table the IR itself publishes (edge, withdrawn, reaches); a kind is a table name, so the IR's table would silently replace it; rename the kind";
+
   # `reaches` is known without being an IR table: the program route computes it.
-  knownTables = "belfry, chime, edge, peal, reaches, ringer, tocsin";
+  knownTables = "belfry, chime, edge, peal, reaches, ringer, tocsin, withdrawn";
 
   # ── THE FIXTURE FOR THE IR DOOR ──
   # A reached edge that no rule derives and no relation declares: a labelled FACT at the published
@@ -948,6 +976,49 @@ in
         }
       );
       expectedError.msg = exactly "gen-inspect.render.mermaid: the 'parent' edges form a cycle ([\"a\"]); nesting draws containment, which is a forest";
+    };
+    # ── WHY-NOT: THE REFUSALS ──
+    # W4: a mistyped dst grounds no rule, and without the dst door reads as "no rule derives it".
+    test-whynot-refuses-an-unknown-dst-with-the-known-set = {
+      expr = whyNotA (reachesAtom "campanile" "hemonyy");
+      expectedError.msg = "^" + genPrelude.escapeRegex "gen-inspect: unknown dst 'hemonyy'; known: ";
+    };
+    # W5: an atom that holds is sent to `why`, never answered with zero rules.
+    test-whynot-refuses-an-edge-of-the-ir-and-names-why = {
+      expr = whyNotA ringsKey;
+      expectedError.msg = exactly "gen-inspect: '${ringsKey}' is an edge of the IR, so it holds; ask `why` for its derivation";
+    };
+    test-whynot-refuses-a-reaches-atom-that-holds-and-names-why = {
+      expr = whyNotA (reachesAtom "hemony" "bourdon");
+      expectedError.msg = exactly "gen-inspect: '${reachesAtom "hemony" "bourdon"}' holds; ask `why` for its derivation";
+    };
+    test-whynot-refuses-a-non-atom-by-name = {
+      expr = whyNotA "rings:hemony:bourdon";
+      expectedError.msg = exactly "gen-inspect: 'rings:hemony:bourdon' is neither a withdrawn edge key nor a reaches atom";
+    };
+    # W6: `withdrawn` is refused by `i.query` in ANY position, on the non-monotone ground. An
+    # existence-only cell would pass at a library with no such table (unknown name), so the message
+    # is matched.
+    test-query-refuses-withdrawn-in-from = {
+      expr = withdrawn.inspector.query "SELECT src FROM withdrawn";
+      expectedError.msg = exactly withdrawnRefusal;
+    };
+    test-query-refuses-withdrawn-in-a-join = {
+      expr = withdrawn.inspector.query "SELECT w.dst FROM edge e JOIN withdrawn w ON e.src = w.src WHERE e.dst = 'chiming'";
+      expectedError.msg = exactly withdrawnRefusal;
+    };
+    # C3: a register kind named for one of the IR's own tables would be silently replaced by it.
+    test-a-register-kind-named-edge-is-refused-by-name = {
+      expr = genInspect.materializeIr (ownTableSubject "edge");
+      expectedError.msg = exactly (ownTableRefusal "edge");
+    };
+    test-a-register-kind-named-withdrawn-is-refused-by-name = {
+      expr = genInspect.materializeIr (ownTableSubject "withdrawn");
+      expectedError.msg = exactly (ownTableRefusal "withdrawn");
+    };
+    test-a-register-kind-named-reaches-is-refused-by-name = {
+      expr = genInspect.materializeIr (ownTableSubject "reaches");
+      expectedError.msg = exactly (ownTableRefusal "reaches");
     };
   };
 }

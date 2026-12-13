@@ -30,6 +30,7 @@ i.show "SELECT …"          # the display surface: ORDER BY, LIMIT, LEFT JOIN; 
 i.kept rows                # the IR′ that `i.query`'s rows need: the keys their witnesses name
 i.select selector          # the programmatic surface; the result is an IR
 i.why (builtins.toJSON [ "rings" "hemony" "bourdon" ])  # one atom's derivation: an edge's origin, or a reaches row's witnesses
+i.whyNot (builtins.toJSON [ "reaches" "*" "campanile" "bourdon" ])  # its dual: a withdrawn edge's or a false reaches atom's rules, each with its unusable literals
 i.render.mermaid { } i.facts   # the picture's source
 ```
 
@@ -160,6 +161,29 @@ to the edge to the rule that derived it. **Some one-step witnesses are circular*
 `second` that leads back to itself. Each is a rule whose body is true, but together they are not a
 well-founded proof tree, and choosing one needs stage information the engine does not publish. So
 `why` never unfolds, and a reader unfolding by hand stops at a repeated atom.
+
+**`withdrawn` and `whyNot` are the dual.** The IR's `withdrawn` field, and the `withdrawn` table
+(`src`, `dst`, `label`), hold every labelled edge whose every head the model resolves false:
+gen-program's `declined`, the false set published beside the edges. A withdrawn edge is not an edge:
+it is in no `edges`, `origins` or `edge` row and no renderer draws it. `i.whyNot` answers a withdrawn
+edge key, or a `reaches` atom that does not hold, with every rule of the atom, each carrying its whole
+`body` and `unusable`, the body literals false in the model (a witness of unusability, Van Gelder,
+Ross & Schlipf 1991 Def 3.1). At the well-founded model every rule of a false atom has one, so the
+answer is complete over the subject's declarations. On the fixture with `silenced:hemony:bourdon`
+asserted:
+
+```nix
+i.whyNot (builtins.toJSON [ "rings" "hemony" "bourdon" ])
+# { kind = "rule"; rules = [ { rule = { head = "rings:hemony:bourdon"; pos = [ … ]; neg = [ "silenced:hemony:bourdon" ]; };
+#     body = [ … ]; unusable = [ { atom = "silenced:hemony:bourdon"; sign = "neg"; verdict = "true"; } ]; } ]; }
+```
+
+An atom that holds is refused by name, naming `why`, and a `dst` outside the relata is refused with
+the known set, so a typo never reads as "no rule derives it". `i.query` refuses `withdrawn` in any
+position, `JOIN` included, on the `LEFT JOIN` ground: a withdrawn row exists because no derivation
+fired, which is non-monotone, so it has no why-provenance; `i.show` answers it. Like `why`, `whyNot`
+is one step. A register kind named `edge`, `withdrawn` or `reaches` is refused by name, because the
+IR's own table of that name would replace it.
 
 **Path enumeration is refused, and not by a gate.** On a cyclic graph the set of paths is infinite,
 and a fixed point is only defined over a finite lattice.

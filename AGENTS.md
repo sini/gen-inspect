@@ -58,21 +58,27 @@ the positional `render.<r> ir` is refused by name.
   and the refusal passes through (`tests-error.nix`, Door 11). A node's own `name`/`kind` is checked
   in the queryable projection (`checkedColumn`): a string equal to the canonical id/kind serves, any
   other copy is refused by name where the column is read, and nothing is forced where it is not.
+  The `withdrawn` field and table are gen-program's `(ruleEdges model declarations).declined`, the
+  false set, never `candidates − reached` (which lists an included promotion's incident edges); a
+  withdrawn edge enters no edge field, fold or renderer. A register kind named `edge`, `withdrawn` or
+  `reaches` is refused by name.
 - **`extras.nix`** — gen-prelude plus the seven names the copied parser needs. **Not nixpkgs `lib`.**
 - **`sql.nix`** / **`executor.nix`** — COPIES from `gen-scope/examples/sql-schema` at gen-scope
   `675d9f3`, each with an origin header naming the source md5 and the whole diff. An example is not
   published surface and a second root input to reach one is what ADR-0037 forbids.
 - **`compile.nix`** — the three-route rule and the PROGRAM ROUTE: `reaches` grounded per FROM/JOIN
   occurrence as gen-program declarations and solved on gen-scope's engine, handed to the executor as
-  a table; `why` (one-step, body-checked witnesses); the permanent path-enumeration refusal.
+  a table; `why` (one-step, body-checked witnesses) and its dual `whyNot` (one-step refutations, each
+  rule's unusable literals, VGRS 1991 Def 3.1; an atom that holds and a `dst` outside the relata are
+  refused by name); the permanent path-enumeration refusal.
 - **`door.nix`** — unknown table, unknown column, unknown label, kind and `via` value, unknown `src`
   on a `reaches` query, unknown or duplicate qualifier (a FROM/JOIN item's qualifier is its alias,
   else its table name).
 - **`select.nix`** — `selectIr genSelect selector ir` → IR′, carrying origins forward.
 - **`render.nix`** — mermaid, dot, JSON. Reads the IR, never the scope.
-- **`inspector.nix`** — `mkInspector scope → { facts, select, query, show, kept, parse, render, why }`.
+- **`inspector.nix`** — `mkInspector scope → { facts, select, query, show, kept, parse, render, why, whyNot }`.
   `query` is the witness-bearing SPJRU entry (`executor.evalWitnessed`; ORDER BY, LIMIT, LEFT
-  JOIN and a projected `witness` column refused by name, naming `show`); `show` is the display entry (`executor.evalQuery`, no
+  JOIN, the `withdrawn` table in any position and a projected `witness` column refused by name, naming `show`); `show` is the display entry (`executor.evalQuery`, no
   witness); `kept` is the IR′ restricted to the keys a result's witnesses name.
 
 ## Invariants a change must not break
@@ -138,7 +144,8 @@ default too**: the hub applies the root with its four substrate keys, and the fi
 sibling-formal default. The default is what keeps every hub consumer green until then.
 
 Deferred: planted violations across every cell, an E = G census over every node and label, witness
-completeness, a well-founded proof-tree `why` (needs engine stages), a cost census for the
+completeness, a well-founded proof-tree `why` and a stage-indexed refutation tree for `whyNot` (both
+need engine stages), a partition census (labelled edges = reached ⊎ withdrawn), a cost census for the
 unconstrained relation, a `TERMINOLOGY.md` census, picture fidelity against the built svg, and a
 staleness enforcer for the copied parser.
 
