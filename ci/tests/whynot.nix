@@ -161,6 +161,33 @@ let
     "b"
   ];
 
+  # The same declarations with the guard `go` underivable: the labelled edge is declined and the
+  # promoted head is excluded, so nothing is minted. `candidates − reached` would list the excluded
+  # promotion's two incident edges as withdrawn beside the labelled edge; they are edges of no IR, so
+  # the IR-edge exclusion does not hide them.
+  excludedDeclarations = builtins.filter (d: d.head != "go") promotingDeclarations;
+  excludedIr = genInspect.materializeIr {
+    register.v = {
+      a = { };
+      b = { };
+    };
+    relations = { };
+    declarations = excludedDeclarations;
+    model = genProgram.model {
+      program = genProgram.program [
+        "a"
+        "b"
+      ] excludedDeclarations;
+      interpretation = [ ];
+      prior = null;
+      complete = true;
+    };
+    minted = {
+      nodes = { };
+      edges = [ ];
+    };
+  };
+
   # ── IR′ CARRY ──
   keepOnly = ids: W.select (genSelect.anyOf (map (id: genSelect.attrs { name = id; }) ids));
 in
@@ -207,6 +234,28 @@ in
         seamEdges = [
           "left:seam:a:b:a"
           "right:seam:a:b:b"
+        ];
+      };
+    };
+    test-w1-an-excluded-promotion-withdraws-only-the-labelled-edge = {
+      expr = {
+        withdrawn = builtins.attrNames excludedIr.withdrawn;
+        table = builtins.attrNames excludedIr.tables.withdrawn;
+      };
+      expected = {
+        withdrawn = [
+          (builtins.toJSON [
+            "reach"
+            "a"
+            "b"
+          ])
+        ];
+        table = [
+          (builtins.toJSON [
+            "reach"
+            "a"
+            "b"
+          ])
         ];
       };
     };
