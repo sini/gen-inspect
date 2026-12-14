@@ -275,6 +275,26 @@ let
     model.verdict = _: "false";
     minted = emptyMint;
   };
+  # ── THE PLANTED WITNESS ──
+  # `i.query`'s own route over a one-edge subject, every `reaches` annotation planted to throw. The
+  # cell below is the plant's live control; its unforced arm is in `./tests/provenance.nix`.
+  plantedRows =
+    let
+      facts = genInspect.materializeIr {
+        register.vertex = {
+          a = { };
+          b = { };
+        };
+        relations.e.a = [ "b" ];
+        declarations = [ ];
+        model.verdict = _: "false";
+        minted = emptyMint;
+      };
+      routed = genInspect.compile (genInspect.checkQuery (genInspect.parseSql "SELECT src, dst FROM reaches WHERE via = '*'") facts) facts;
+    in
+    genInspect.evalWitnessed (builtins.mapAttrs (
+      _: builtins.mapAttrs (_: _: throw "gen-inspect: the witness was forced")
+    ) routed.annotations) routed.ast routed.tables;
   witnessColumnRefusal = "gen-inspect: a projected column named 'witness' is refused by the witness-bearing query (`i.query`): a row carries its provenance under `witness`, which would replace the column's value. Use `i.show` for the display without witnesses";
   # ── THE FIXTURE FOR A NODE'S OWN `name` OR `kind` ──
   # `tenor` carries the given copy and `treble` none, beside a `clapper` table whose nodes carry
@@ -475,6 +495,10 @@ in
     test-query-refuses-a-limit-by-name = {
       expr = q "SELECT name FROM tocsin LIMIT 1";
       expectedError.msg = exactly "gen-inspect: LIMIT is refused by the witness-bearing query (`i.query`): a limit is outside SPJRU, whose answer is a set. Use `i.show` for the display without witnesses";
+    };
+    test-a-forced-planted-witness-throws-by-its-message = {
+      expr = builtins.deepSeq (map (r: r.witness) plantedRows) null;
+      expectedError.msg = exactly "gen-inspect: the witness was forced";
     };
     # ── A USER COLUMN NAMED `witness` IS REFUSED BY NAME, EXPLICIT OR THROUGH `*` ──
     test-query-refuses-a-projected-witness-column-by-name = {

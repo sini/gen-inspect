@@ -193,6 +193,16 @@ let
       );
     in
     genInspect.evalWitnessed routed.annotations routed.ast routed.tables;
+  # `i.query`'s own route with every `reaches` row's annotation planted to throw, so a forced witness
+  # reads red by its message; `ci/tests-error.nix` forces it and asserts the message.
+  plantedQuery =
+    i: q:
+    let
+      routed = genInspect.compile (genInspect.checkQuery (genInspect.parseSql q) i.facts) i.facts;
+    in
+    genInspect.evalWitnessed (builtins.mapAttrs (
+      _: builtins.mapAttrs (_: _: throw "gen-inspect: the witness was forced")
+    ) routed.annotations) routed.ast routed.tables;
   walk =
     ir: label: from:
     builtins.sort builtins.lessThan (
@@ -757,6 +767,14 @@ in
         builtins.length ((chain 16).query fromV0)
       );
       expected = 49;
+    };
+    # …and by a red, not by cost: every witness throws if forced, and the unforced rows complete as
+    # `i.query`'s own plain rows.
+    test-an-unforced-witness-is-never-computed = {
+      expr = builtins.deepSeq (strip (plantedQuery (chain 2) fromV0)) (
+        strip (plantedQuery (chain 2) fromV0)
+      );
+      expected = strip ((chain 2).query fromV0);
     };
 
     # C10: `why` on an IR key, and the `why` column on `edge`, are unchanged.
