@@ -44,6 +44,30 @@ let
     };
   };
 
+  # PAST THE BUDGET: one contested atom more than gen-program's derived figure admits, so the
+  # criterion is not evaluated. The row is three-valued and unsearched: `valuation` reads the
+  # well-founded model, never whether a search ran.
+  overDeclarations = builtins.genList (i: {
+    head = "q${toString i}";
+    neg = [ "q${toString i}" ];
+    relata = [ ];
+  }) (genProgram.stableModelBudget.contested + 1);
+  Over = genInspect.mkInspector {
+    register.v.a = { };
+    relations = { };
+    declarations = overDeclarations;
+    model = genProgram.model {
+      program = genProgram.program [ ] overDeclarations;
+      interpretation = [ ];
+      prior = null;
+      complete = true;
+    };
+    minted = {
+      nodes = { };
+      edges = [ ];
+    };
+  };
+
   # A model that records no adjudication: a graph subject has no program.
   G = genInspect.fromGraph { } {
     nodes = [ "a" ];
@@ -94,6 +118,18 @@ in
           { inherit (oddModel.adjudication) criterion reason ground; }
         ];
       expected = true;
+    };
+
+    test-past-the-budget-the-row-is-not-evaluated-three-valued-and-unsearched = {
+      expr = Over.show "SELECT outcome, valuation, searched, candidatesTested FROM adjudication";
+      expected = [
+        {
+          outcome = "not-evaluated";
+          valuation = "three-valued";
+          searched = false;
+          candidatesTested = 0;
+        }
+      ];
     };
 
     # ── THE MISSING-RECORD PATH ──

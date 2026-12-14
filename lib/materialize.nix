@@ -547,9 +547,21 @@ let
           );
           # `valuation` labels the well-founded model the criterion read, off the record's own
           # `contested` count: `two-valued` when it is total (no UNDEFINED atom), `three-valued` when
-          # the semantics' third value is present, which is when the outcome is a searched one.
+          # the semantics' third value is present. A three-valued row carries whatever the criterion
+          # recorded: a searched `admitted` or `refused`, or `not-evaluated` past the budget, unsearched.
+          # A record whose `contested` is not an integer is refused by name where the column is read.
           adjudication = lib.mapAttrs (
-            _: a: a // { valuation = if a.contested == 0 then "two-valued" else "three-valued"; }
+            _: a:
+            a
+            // {
+              valuation =
+                if !(builtins.isInt (a.contested or null)) then
+                  throw "gen-inspect: the model's adjudication record carries no integer 'contested', so its valuation cannot be read; the record is gen-program's `adjudication`, whose every outcome states `contested`"
+                else if a.contested == 0 then
+                  "two-valued"
+                else
+                  "three-valued";
+            }
           ) adjudication;
         };
 

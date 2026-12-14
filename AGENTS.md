@@ -65,7 +65,7 @@ the positional `render.<r> ir` is refused by name.
   `model`, or `{ }` when the model records none (a graph subject); the `adjudication` table is that
   one row plus `valuation` (`two-valued` iff `contested == 0`). It is a statement about the whole
   program, not a false set, so it is ordered and limited like any table; `i.query` refuses it (no key
-  derives it) and an IR′ carries none. A register kind named `edge`, `withdrawn`, `adjudication` or
+  derives it) and an IR′ carries none (defaulted, reversible). A register kind named `edge`, `withdrawn`, `adjudication` or
   `reaches` is refused by name.
 - **`extras.nix`** — gen-prelude plus the seven names the copied parser needs. **Not nixpkgs `lib`.**
 - **`sql.nix`** / **`executor.nix`** — COPIES from `gen-scope/examples/sql-schema` at gen-scope

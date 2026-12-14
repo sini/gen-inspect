@@ -1098,6 +1098,22 @@ in
       expr = genInspect.materializeIr (ownTableSubject "reaches");
       expectedError.msg = exactly (ownTableRefusal "reaches");
     };
+    # A hand record without an integer `contested` is refused by name where `valuation` is read.
+    test-an-adjudication-record-without-contested-is-refused-by-name = {
+      expr =
+        (genInspect.mkInspector {
+          register.v.a = { };
+          relations = { };
+          declarations = [ ];
+          model = {
+            verdict = _: "false";
+            adjudication.outcome = "admitted";
+          };
+          minted = emptyMint;
+        }).show
+          "SELECT valuation FROM adjudication";
+      expectedError.msg = exactly "gen-inspect: the model's adjudication record carries no integer 'contested', so its valuation cannot be read; the record is gen-program's `adjudication`, whose every outcome states `contested`";
+    };
     test-a-register-kind-named-adjudication-is-refused-by-name = {
       expr = genInspect.materializeIr (ownTableSubject "adjudication");
       expectedError.msg = exactly (ownTableRefusal "adjudication");

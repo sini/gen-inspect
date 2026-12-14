@@ -196,7 +196,9 @@ decided it. The IR's `adjudication` field holds that record under the one key `m
 recomputed, and the `adjudication` table is its one row: the record's fields plus `valuation`.
 `valuation` is `two-valued` when the well-founded model is total (`contested = 0`, so the model is
 itself the unique stable model and no search ran) and `three-valued` when it has UNDEFINED atoms, in
-which case the row carries the criterion's own searched outcome. A program with no stable model is
+which case the row carries what the criterion recorded: a searched `admitted` or `refused`, or
+`not-evaluated` (unsearched) when the contested count is past the derived budget. A record with no
+integer `contested` is refused by name where the column is read. A program with no stable model is
 the refusal this table answers: on `p :- not p`,
 
 ```nix
@@ -209,7 +211,8 @@ one. The table is not a log of refused queries: a door's refusal is an evaluatio
 cannot list calls nobody made. Nor is it a false set: the row is a statement about the whole program
 and resolves no atom, so the "listed, never ordered" rule for `withdrawn` does not reach it, and
 `i.show` serves `ORDER BY` and `LIMIT` over it. `i.query` refuses it in any position, because no node
-or edge key derives the row. An IR′ (`i.select`, `i.kept`) is not a model and carries no row.
+or edge key derives the row. An IR′ (`i.select`, `i.kept`) is not a model and carries no row; that
+choice is a default, reversible, not a ruling.
 
 **Path enumeration is refused, and not by a gate.** On a cyclic graph the set of paths is infinite,
 and a fixed point is only defined over a finite lattice.
