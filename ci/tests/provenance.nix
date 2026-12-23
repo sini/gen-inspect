@@ -787,8 +787,10 @@ in
         ]
       );
       expected = {
-        kind = "declaration";
-        site = "relations.l.a";
+        declarations = [ { site = "relations.l.a"; } ];
+        facts = [ ];
+        derivations = [ ];
+        promotions = [ ];
       };
     };
   };

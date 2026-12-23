@@ -44,7 +44,7 @@ let
     builtins.concatMap (
       d: builtins.filter (f: f.verdict != (if f.sign == "pos" then "true" else "false")) d.fired
     ) ir.origins.${key e.label e.src e.dst}.derivations
-  ) (builtins.filter (e: e.origin.kind == "rule") ir.edges);
+  ) (builtins.filter (e: (e.origin.derivations != [ ] || e.origin.promotions != [ ])) ir.edges);
 
   # ── THE RED ARM, BUILT. ──
   # A second rule deriving the same head, whose body is FALSE under the model: its negative literal
@@ -120,25 +120,26 @@ in
   flake.tests.dynamic = {
     # ── (a) ──
     test-the-dynamic-edge-is-found-by-its-label = {
-      expr = admitted.inspector.show "SELECT src, dst, origin FROM edge WHERE label = 'rings'";
+      expr = admitted.inspector.show "SELECT src, dst, hasRule, hasDeclaration FROM edge WHERE label = 'rings'";
       expected = [
         {
           src = "hemony";
           dst = "bourdon";
-          origin = "rule";
+          hasRule = true;
+          hasDeclaration = false;
         }
       ];
     };
 
     test-the-origin-names-the-rule-that-fired = {
       expr = {
-        kind = origin.kind;
+        hasRule = origin.derivations != [ ];
         derivations = builtins.length origin.derivations;
         inherit (derivation) rule;
         fired = derivation.fired;
       };
       expected = {
-        kind = "rule";
+        hasRule = true;
         derivations = 1;
         rule = {
           head = "rings:hemony:bourdon";
@@ -197,7 +198,7 @@ in
       expr = builtins.length (
         builtins.concatMap (d: d.fired) (
           builtins.concatMap (e: ir.origins.${key e.label e.src e.dst}.derivations) (
-            builtins.filter (e: e.origin.kind == "rule") ir.edges
+            builtins.filter (e: (e.origin.derivations != [ ] || e.origin.promotions != [ ])) ir.edges
           )
         )
       );

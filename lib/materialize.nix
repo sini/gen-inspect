@@ -7,9 +7,8 @@
 #   nodes   : [ { id; kind; attrs; } ]
 #   edges   : [ { src; dst; label; origin; } ]
 #   origins : { "[label,src,dst]" -> origin }   — EVERY edge gen-program's `reached` yields is a key
-#   origin  : { kind = "declaration"; site; }
-#           | { kind = "rule"; derivations = [ { rule  = { head; pos; neg; };
-#                                                  fired = [ { atom; verdict; sign; } ]; } ]; }
+#   origin  : { declarations = [ { site; } ]; facts = [ { head; pos; neg; } ];
+#               derivations = [ { rule; fired; } ]; promotions = [ { head; identity; derivations; } ]; }
 #   withdrawn : { "[label,src,dst]" -> { kind = "rule"; rules = [ refutation ]; } }
 #                                                   — EVERY edge gen-program's `declined` yields is a key
 #   refutation : { rule = { head; pos; neg; }; body = [ { atom; verdict; sign; } ];
@@ -216,14 +215,35 @@ let
         ;
       mdl = subject.model;
 
-      # A rule program's FACT is a declaration and carries a declaration origin, so only a rule with
-      # a body is a rule witness. The filter sits HERE, at this call site, and not in `witnesses`.
+      # A labelled fact annotates admitted evidence. It cannot supply a relation site.
       bodied = r: (r.pos or [ ]) != [ ] || (r.neg or [ ]) != [ ];
       subjectRules = {
         rules = map program.rule declarations;
         inherit (mdl) verdict;
       };
-      witnessesOf = witnesses subjectRules bodied;
+      # Index once. Querying each reached head against the whole program is quadratic.
+      byHead = builtins.groupBy (r: r.head) subjectRules.rules;
+      proofs = builtins.mapAttrs (
+        head: rules:
+        witnesses {
+          inherit rules;
+          inherit (mdl) verdict;
+        } bodied head
+      ) byHead;
+      witnessesOf = head: proofs.${head} or [ ];
+      # Sorting only demanded evidence keeps multiplicity, including identical rule occurrences.
+      ordered =
+        key: xs:
+        if builtins.length xs < 2 then
+          xs
+        else
+          builtins.concatLists (builtins.attrValues (builtins.groupBy (x: builtins.toJSON (key x)) xs));
+      proofKey = d: [
+        d.rule.head
+        d.rule.pos
+        d.rule.neg
+        d.fired
+      ];
       refutationsOf = refutations subjectRules bodied;
 
       # ★★ THE RULE EDGES ARE gen-program's `reached`, NEVER AN ATOM PARSED HERE. A declaration's
@@ -354,9 +374,10 @@ let
           inherit (e) label;
           src = e.from;
           dst = e.to;
-          origin = {
-            kind = "rule";
-            derivations = witnessesOf p.identifier;
+          promotion = {
+            head = p.identifier;
+            inherit (minted.nodes.${p.identifier}) identity;
+            derivations = ordered proofKey (witnessesOf p.identifier);
           };
         }) (mintedEdgesOf p.identifier)
       ) promotedRecs;
@@ -418,7 +439,7 @@ let
       #   the program layer's own output. `fired` is per-derivation rather than per-origin because a
       #   second derivation has a different body. A reached edge with no bodied witness is a FACT,
       #   which is a declaration and is owed a `relations` entry; the door below refuses it if absent.
-      ruleEdges = builtins.filter (e: e.origin.derivations != [ ]) (
+      ruleEdges = builtins.filter (e: e.derivations != [ ]) (
         map (
           key:
           let
@@ -426,10 +447,7 @@ let
           in
           edgeOf (builtins.head ds)
           // {
-            origin = {
-              kind = "rule";
-              derivations = builtins.concatMap witnessesOf (lib.unique (map (d: d.head) ds));
-            };
+            derivations = builtins.concatMap witnessesOf (lib.unique (map (d: d.head) ds));
           }
         ) reachedKeys
       );
@@ -443,14 +461,50 @@ let
             src = from;
             dst = to;
             origin = {
-              kind = "declaration";
-              site = "relations.${label}.${from}";
+              declarations = [ { site = "relations.${label}.${from}"; } ];
+              facts = [ ];
+              derivations = [ ];
+              promotions = [ ];
             };
           }) relations.${label}.${from}
         ) (builtins.attrNames relations.${label})
       ) (builtins.attrNames relations);
 
-      edges = declaredEdges ++ ruleEdges ++ promotedEdges; # ONE edge list, one construction (ADR-0012)
+      # Only admitted contributors create keys. A labelled fact can annotate one but
+      # cannot make an unrepresented key pass the stray-edge check below.
+      groups = builtins.groupBy keyOf (declaredEdges ++ ruleEdges ++ promotedEdges);
+      grouped = builtins.mapAttrs (
+        key: contributors:
+        if
+          builtins.length contributors == 1 && (builtins.head contributors) ? origin && !(headsByKey ? ${key})
+        then
+          builtins.head contributors
+        else
+          {
+            inherit (builtins.head contributors) label src dst;
+            origin = {
+              declarations = builtins.concatMap (x: x.origin.declarations or [ ]) contributors;
+              facts =
+                ordered
+                  (f: [
+                    f.head
+                    f.pos
+                    f.neg
+                  ])
+                  (
+                    map ruleOf (
+                      builtins.filter (d: !(bodied d) && mdl.verdict d.head == "true") (headsByKey.${key} or [ ])
+                    )
+                  );
+              derivations = ordered proofKey (builtins.concatMap (x: x.derivations or [ ]) contributors);
+              promotions = ordered (m: [
+                m.head
+                m.identity
+              ]) (map (x: x.promotion) (builtins.filter (x: x ? promotion) contributors));
+            };
+          }
+      ) groups;
+      edges = builtins.attrValues grouped;
 
       nodes = lib.concatMap (
         kind:
@@ -460,12 +514,7 @@ let
         }) (builtins.attrNames nodeRegister.${kind})
       ) (builtins.attrNames nodeRegister);
 
-      origins = lib.listToAttrs (
-        map (e: {
-          name = keyOf e;
-          value = e.origin;
-        }) edges
-      );
+      origins = builtins.mapAttrs (_: e: e.origin) grouped;
 
       # ★★ DYNAMIC LABELS ARE THE DECLARATIONS' OWN, NEVER A LITERAL. A hand-kept list drops every
       #    derived edge whose label is not on it, WITH NO DIAGNOSTIC. In this fleet `enrolled` is both
@@ -526,15 +575,13 @@ let
           ) rows
         ) nodeRegister
         // {
-          edge = lib.listToAttrs (
-            map (e: {
-              name = keyOf e;
-              value = {
-                inherit (e) src dst label;
-                origin = e.origin.kind;
-              };
-            }) edges
-          );
+          # Flags read contributor tags only, even when proofs would need sorting.
+          edge = builtins.mapAttrs (key: e: {
+            inherit (e) src dst label;
+            hasDeclaration = e.origin.declarations != [ ];
+            # Every contributor outside the relation sites is a firing rule or a mint.
+            hasRule = builtins.length groups.${key} > builtins.length e.origin.declarations;
+          }) grouped;
           withdrawn = lib.listToAttrs (
             map (e: {
               name = keyOfRecord e;

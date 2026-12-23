@@ -39,7 +39,17 @@ let
         ;
     } true;
 
-  originKind = k: x: builtins.length (builtins.filter (e: e.origin.kind == k) x.edges);
+  originKind =
+    k: x:
+    builtins.length (
+      builtins.filter (
+        e:
+        if k == "declaration" then
+          e.origin.declarations != [ ]
+        else
+          (e.origin.derivations != [ ] || e.origin.promotions != [ ])
+      ) x.edges
+    );
   key =
     label: src: dst:
     builtins.toJSON [
@@ -47,7 +57,11 @@ let
       src
       dst
     ];
-  keysOf = x: map (e: key e.label e.src e.dst) (builtins.filter (e: e.origin.kind == "rule") x.edges);
+  keysOf =
+    x:
+    map (e: key e.label e.src e.dst) (
+      builtins.filter (e: (e.origin.derivations != [ ] || e.origin.promotions != [ ])) x.edges
+    );
 
   # The negative-cycle fixture of `ci/tests-error.nix` WITHOUT its contest: `reach:a:b :- not held:a:b`
   # and no rule for `held:a:b`, so the head is `true` rather than UNDEFINED.
@@ -150,8 +164,16 @@ in
       ];
     };
 
-    test-every-edge-carries-an-origin-kind = {
-      expr = builtins.all (e: e ? origin && e.origin ? kind) ir.edges;
+    test-every-edge-carries-its-evidence = {
+      expr = builtins.all (
+        e:
+        builtins.attrNames e.origin == [
+          "declarations"
+          "derivations"
+          "facts"
+          "promotions"
+        ]
+      ) ir.edges;
       expected = true;
     };
 
@@ -173,7 +195,9 @@ in
     test-an-uncontested-head-is-true-and-its-edge-is-a-rule-edge = {
       expr = {
         verdict = uncontested.model.verdict "reach:a:b";
-        edges = map (e: "${e.label}:${e.src}:${e.dst}:${e.origin.kind}") uncontested.ir.edges;
+        edges = map (
+          e: "${e.label}:${e.src}:${e.dst}:${if e.origin.derivations != [ ] then "rule" else "missing"}"
+        ) uncontested.ir.edges;
         forced = forced uncontested.ir;
       };
       expected = {

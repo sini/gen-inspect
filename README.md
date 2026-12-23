@@ -55,15 +55,43 @@ than an ad-hoc filter set.
 nodes   : [ { id; kind; attrs; } ]
 edges   : [ { src; dst; label; origin; } ]
 origins : { "[label,src,dst]" -> origin }   every edge gen-program's `reached` yields is a key
-origin  : { kind = "declaration"; site; }
-        | { kind = "rule"; derivations = [ { rule = { head; pos; neg; };
-                                              fired = [ { atom; verdict; sign; } ]; } ]; }
+origin  : { declarations = [ { site; } ];
+            facts = [ { head; pos; neg; } ];
+            derivations = [ { rule = { head; pos; neg; }; fired; } ];
+            promotions = [ { head; identity; derivations; } ]; }
 tables  : kind -> name -> { name; kind; <attrs splatted>; },  plus `edge`
 kinds   : kind -> { name; }
 labels  : [ label ]  (declared ++ derived)
 graph   : a gen-scope evaluated scope over the SAME edge list (each label `l` the attribute `edges-l`,
           `marks = _: _: [ ]`); walk it with gen-scope's `resolve`
 ```
+
+### Reading all supports of one edge
+
+Every key `builtins.toJSON [ label src dst ]` has one edge and one evidence record.
+The same record is available from `edge.origin`, `facts.origins`, `i.why key` and the
+SQL `why` column. Lists keep repeated contributors, even identical ones. Groups
+are ordered by tuple key. Within each list, sites, facts, rules and promotions
+have deterministic order. Each proof retains the ordered signed literals in
+`fired` as records with `atom`, `sign` and `verdict`.
+
+The scalar SQL column `origin` and Nix `origin.kind` have been retired. Use
+`hasRule = TRUE` for firing rules or admitted promotions and
+`hasDeclaration = TRUE` for explicit relation sites. Use `= FALSE` for absence.
+These are independent booleans. An edge supported both ways occurs once in
+each query and once in the following intersection.
+
+```sql
+SELECT src, dst, why FROM edge WHERE hasRule = TRUE AND hasDeclaration = TRUE
+```
+
+In Nix replace `origin.site` with the sites in `origin.declarations`. Read
+ordinary proofs from `origin.derivations` and promoted proofs from each entry
+in `origin.promotions`, beside its head and minted identity. Labelled facts
+annotate an admitted edge. A fact alone still needs a declared relation if
+no firing rule or promotion represents that key. It never sets either flag.
+The renderer draws a mixed edge with a thick arrow in Mermaid and bold in DOT.
+The witness remains the same single edge key.
 
 **`origin` is constructed at materialization, and the engine is not its source.** gen-scope's
 `provenance` is a condensation-depth stamp, not per-atom provenance. There is no capture stage and
@@ -78,7 +106,7 @@ the well-founded model leaves **undefined** is refused rather than dropped.
 `promote` makes its included head a node, whose identity only the caller's mint supplies, so the
 subject carries the mint's output as `minted` (gen-scope `mintStrata`'s `{ nodes; edges; }`,
 projected to the included promoted heads) and this library mints nothing. Each minted node joins
-`nodes` by its kind and its edges join `edges` with a `rule` origin. `minted` is required, empty when
+`nodes` by its kind and its edges contribute promotion evidence to `edges`. `minted` is required, empty when
 nothing is promoted, and `materializeIr` refuses it by name, listing every fault, unless its nodes are
 exactly the included promoted heads, none already registered, each with a non-empty string `identity`
 and its promotion's `kind`, with edges exactly its promotion's relata and no edge from anything else

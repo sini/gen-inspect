@@ -4,9 +4,9 @@
 # renderer; like den-diagram is architected but better". A renderer that reached past the IR would
 # make every query's result unrenderable, since a query's result is an IR and not a scope.
 #
-# ★ THE RULE EDGE IS VISIBLY DISTINCT, AND THAT IS THE COMPONENT'S SECOND EXIT. `origin.kind` is a
+# ★ THE RULE EDGE IS VISIBLY DISTINCT, AND THAT IS THE COMPONENT'S SECOND EXIT. `origin` is a
 # field of every edge, so "which of these did a rule produce" is a lookup rather than a heuristic:
-# mermaid gets `-.->` against `-->`, dot gets `style=dashed` against a solid edge.
+# Rule-only edges are dashed, declarations solid, and mixed edges bold.
 #
 # ★★ THE ASSERTION IS SOURCE-SIDE, AND A WHOLE-FILE SVG COUNT IS NOT A PREDICATE. mermaid emits
 # `edge-pattern-dotted` in its STYLESHEET unconditionally, so a rendered-image cell asserting that
@@ -365,7 +365,14 @@ let
       edgeLine =
         e:
         let
-          arrow = if e.origin.kind == "rule" then "-.->" else "-->";
+          rule = e.origin.derivations != [ ] || e.origin.promotions != [ ];
+          arrow =
+            if !rule then
+              "-->"
+            else if e.origin.declarations == [ ] then
+              "-.->"
+            else
+              "==>";
         in
         "  ${h.${e.src}} ${arrow}|\"${mermaidString e.label}\"| ${h.${e.dst}}";
       byId = builtins.groupBy (n: n.id) ir.nodes;
@@ -412,7 +419,14 @@ let
       edgeLine =
         e:
         let
-          style = if e.origin.kind == "rule" then ", style=dashed" else "";
+          rule = e.origin.derivations != [ ] || e.origin.promotions != [ ];
+          style =
+            if !rule then
+              ""
+            else if e.origin.declarations == [ ] then
+              ", style=dashed"
+            else
+              ", style=bold";
         in
         "  \"${dotText e.src}\" -> \"${dotText e.dst}\" [label=\"${dotText e.label}\"${style}];";
       byId = builtins.groupBy (n: n.id) ir.nodes;

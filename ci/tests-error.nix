@@ -372,9 +372,9 @@ let
       control = builtins.tryEval (
         builtins.deepSeq good.edges {
           node = builtins.filter (n: n.id == "seam:a:b") good.nodes;
-          edges = map (e: "${e.label}:${e.src}:${e.dst}:${e.origin.kind}") (
-            builtins.filter (e: e.src == "seam:a:b") good.edges
-          );
+          edges = map (
+            e: "${e.label}:${e.src}:${e.dst}:${if e.origin.promotions != [ ] then "rule" else "missing"}"
+          ) (builtins.filter (e: e.src == "seam:a:b") good.edges);
         }
       );
     in
@@ -444,7 +444,12 @@ let
   parentEdge = src: dst: {
     inherit src dst;
     label = "parent";
-    origin.kind = "declaration";
+    origin = {
+      declarations = [ { site = "fixture"; } ];
+      facts = [ ];
+      derivations = [ ];
+      promotions = [ ];
+    };
   };
   renderIr = {
     nodes =
@@ -634,6 +639,11 @@ in
     test-a-typo-in-a-column-is-refused-with-the-columns-that-exist = {
       expr = q "SELECT name FROM tocsin WHERE wieght = 'heavy'";
       expectedError.msg = exactly "gen-inspect: unknown name 'wieght'; known: belfry, kind, name, weight";
+    };
+
+    test-scalar-edge-origin-is-retired = {
+      expr = q "SELECT origin FROM edge";
+      expectedError.msg = exactly "gen-inspect: unknown name 'origin'; known: dst, hasDeclaration, hasRule, label, src, why";
     };
 
     test-an-unknown-projected-column-is-refused = {

@@ -75,13 +75,13 @@ in
           o = keep.origins.${key "rings" "hemony" "bourdon"};
         in
         {
-          kind = o.kind;
+          hasRule = o.derivations != [ ];
           derivations = builtins.length o.derivations;
           fired = builtins.length (builtins.head o.derivations).fired;
           identicalToTheSourceIr = o == ir.origins.${key "rings" "hemony" "bourdon"};
         };
       expected = {
-        kind = "rule";
+        hasRule = true;
         derivations = 1;
         fired = 3;
         identicalToTheSourceIr = true;

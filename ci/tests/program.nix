@@ -409,13 +409,13 @@ in
         {
           n = builtins.length atoms;
           allKeyed = builtins.all (a: i.facts.origins ? ${a}) atoms;
-          rings = (i.why (key "rings" "hemony" "bourdon")).kind;
+          rings = (i.why (key "rings" "hemony" "bourdon")).derivations != [ ];
           column = map (r: r.why) (i.show "SELECT why FROM edge WHERE label = 'rings'");
         };
       expected = {
         n = 6;
         allKeyed = true;
-        rings = "rule";
+        rings = true;
         column = [ i.facts.origins.${key "rings" "hemony" "bourdon"} ];
       };
     };

@@ -375,11 +375,11 @@ in
     # ── W5 controls: the same entries answer `why` where the atom holds ──
     test-w5-control-why-answers-the-held-atoms = {
       expr = {
-        edge = (A.why rk).kind;
+        edge = (A.why rk).derivations != [ ];
         reaches = (A.why (reaches "hemony" "bourdon")).kind;
       };
       expected = {
-        edge = "rule";
+        edge = true;
         reaches = "query";
       };
     };

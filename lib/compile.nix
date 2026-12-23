@@ -136,10 +136,22 @@ let
       withdrawnColumns
     else if table == "adjudication" then
       adjudicationColumns
+    else if table == "edge" then
+      # All logical edges have the same columns. An empty table still exposes only why.
+      if ir.tables.edge == { } then
+        [ "why" ]
+      else
+        [
+          "dst"
+          "hasDeclaration"
+          "hasRule"
+          "label"
+          "src"
+          "why"
+        ]
     else
       lib.unique (
         builtins.concatMap (row: builtins.attrNames row) (builtins.attrValues ir.tables.${table})
-        ++ lib.optional (table == "edge") "why"
       );
 
   # ★ THE RELATA DOMAIN IS THE NODE IDS PLUS EVERY EDGE ENDPOINT, not the node ids alone. The IR

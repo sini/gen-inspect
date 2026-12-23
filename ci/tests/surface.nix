@@ -299,7 +299,9 @@ in
       expr = {
         nodes = builtins.length plain.facts.nodes;
         edges = builtins.length plain.facts.edges;
-        rule = builtins.length (builtins.filter (e: e.origin.kind == "rule") plain.facts.edges);
+        rule = builtins.length (
+          builtins.filter (e: (e.origin.derivations != [ ] || e.origin.promotions != [ ])) plain.facts.edges
+        );
         inherit (plain.facts) labels;
         kinds = builtins.attrNames plain.facts.kinds;
       };

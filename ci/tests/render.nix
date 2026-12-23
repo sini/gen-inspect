@@ -21,6 +21,33 @@
   ...
 }:
 let
+  declared = {
+    declarations = [ { site = "fixture"; } ];
+    facts = [ ];
+    derivations = [ ];
+    promotions = [ ];
+  };
+  derived = {
+    declarations = [ ];
+    facts = [ ];
+    promotions = [ ];
+    derivations = [
+      {
+        rule = {
+          head = "fixture";
+          pos = [ "go" ];
+          neg = [ ];
+        };
+        fired = [
+          {
+            atom = "go";
+            sign = "pos";
+            verdict = "true";
+          }
+        ];
+      }
+    ];
+  };
   ir = admitted.inspector.facts;
   irOut = withdrawn.inspector.facts;
 
@@ -131,13 +158,13 @@ let
         src = "a-b";
         dst = "a_b";
         label = "l|m";
-        origin.kind = "declaration";
+        origin = declared;
       }
       {
         src = "end";
         dst = "ghost";
         label = "l\"m";
-        origin.kind = "rule";
+        origin = derived;
       }
     ];
   };
@@ -216,37 +243,37 @@ let
         src = "a_b";
         dst = "a-b";
         label = "parent";
-        origin.kind = "declaration";
+        origin = declared;
       }
       {
         src = "x\"y";
         dst = "a_b";
         label = "parent";
-        origin.kind = "rule";
+        origin = derived;
       }
       {
         src = "q";
         dst = "x\"y";
         label = "parent";
-        origin.kind = "declaration";
+        origin = declared;
       }
       {
         src = "end";
         dst = "ghost";
         label = "parent";
-        origin.kind = "declaration";
+        origin = declared;
       }
       {
         src = "solo";
         dst = "a-b";
         label = "l|m";
-        origin.kind = "declaration";
+        origin = declared;
       }
       {
         src = "a_b";
         dst = "a-b";
         label = "parent";
-        origin.kind = "declaration";
+        origin = declared;
       }
     ];
   };
@@ -347,8 +374,10 @@ let
       e
       // {
         origin = {
-          kind = "declaration";
-          site = "red-arm";
+          declarations = [ { site = "red-arm"; } ];
+          facts = [ ];
+          derivations = [ ];
+          promotions = [ ];
         };
       }
     ) ir.edges;
@@ -607,7 +636,7 @@ in
               src = builtins.head p;
               dst = builtins.elemAt p 1;
               label = "parent";
-              origin.kind = "declaration";
+              origin = declared;
             })
             [
               [
@@ -643,7 +672,7 @@ in
               src = "a";
               dst = "";
               label = "";
-              origin.kind = "declaration";
+              origin = declared;
             }
           ];
         })

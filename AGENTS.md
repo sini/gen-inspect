@@ -204,7 +204,9 @@ in the hub's ci.
   unstripped origin alias table as its firing control.
 - **It gives the rule edge no second structure.** ADR-0012: the dynamic edge joins the ONE edge
   list and is told apart by its `origin`, never by living somewhere else. `materialize.nix` builds
-  `declaredEdges ++ ruleEdges` and the graph is derived from that one list.
+  `declaredEdges ++ ruleEdges ++ promotedEdges` and groups by tuple key before any projection.
+  Keep all site, proof and promotion occurrences. Facts annotate admitted keys only. Use the SQL
+  booleans `hasRule` and `hasDeclaration` independently. The scalar projection is retired.
 - **It re-exports nothing of its substrate.** gen-select, gen-graph, gen-prelude and gen-program arrive as
   injected VALUES; no construct of theirs is republished under a name here.
 - **It realizes one provenance semiring, in one place.** `i.query`'s `witness` is minimal
