@@ -726,6 +726,73 @@ in
       expectedError.msg = exactly "gen-inspect: reached edge(s) with neither a firing rule nor a declared relation: [\"housed\",\"bourdon\",\"campanile\"]";
     };
 
+    # The interpretation supplies the head, but its sole rule needs an absent premise.
+    test-carried-true-with-no-evidence-is-refused-by-name =
+      let
+        head = "l:a:b";
+        nodes = [
+          "a"
+          "b"
+        ];
+        declarations = [
+          {
+            inherit head;
+            label = "l";
+            relata = nodes;
+            pos = [ "go" ];
+          }
+        ];
+        model = genProgram.model {
+          prior = null;
+          program = genProgram.program nodes declarations;
+          complete = true;
+          interpretation = [
+            {
+              atom = head;
+              verdict = "true";
+            }
+          ];
+        };
+        origins =
+          relations:
+          (genInspect.materializeIr {
+            register.v = {
+              a = { };
+              b = { };
+            };
+            inherit declarations model relations;
+            minted = emptyMint;
+          }).origins;
+        key = builtins.toJSON [
+          "l"
+          "a"
+          "b"
+        ];
+      in
+      {
+        expr =
+          assert
+            (genProgram.ruleEdges model declarations).reached == [
+              {
+                from = "a";
+                to = "b";
+                label = "l";
+              }
+            ];
+          assert
+            (origins { l.a = [ "b" ]; }).${key} == {
+              declarations = [ { site = "relations.l.a"; } ];
+              facts = [ ];
+              derivations = [ ];
+              promotions = [ ];
+            };
+          builtins.deepSeq (origins { }) true;
+        expectedError = {
+          type = "ThrownError";
+          msg = exactly "gen-inspect: reached edge(s) with neither a firing rule nor a declared relation: ${key}";
+        };
+      };
+
     # ── DOOR 10: ★ AN UNDEFINED HEAD IS REFUSED BY NAME, NOT DROPPED ──
     # Read off `trueAtoms`, this fixture's IR had no edge and forced at exit 0: an undefined atom is
     # in no list of true atoms. gen-program's `reached` refuses it, naming the head.

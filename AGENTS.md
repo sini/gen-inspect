@@ -98,7 +98,7 @@ the positional `render.<r> ir` is refused by name.
 - ★★ **A witness is body-checked, never head-matched** (Van Gelder, Ross & Schlipf 1991 Def 3.3). A
   head match alone reports a rule whose body is FALSE in a field named `fired`. ONE construction,
   `witnesses` in `materialize.nix`, serves the rule program and the `reaches` query program; the
-  caller supplies the rule filter (`bodied` for rule origins, none for the query program).
+  caller supplies the rule filter (`bodied` for edge and promotion derivations, none for the query program).
 - ★★ **`reaches` pushdown is PER OCCURRENCE and prunes, never decides.** The executor binds each
   FROM/JOIN item separately and merges a joined row as `left // right`, so an unqualified column
   would bind to the right-hand item; `executor.nix` refuses an unqualified column two items carry,
