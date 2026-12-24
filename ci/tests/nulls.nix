@@ -76,7 +76,7 @@ let
   };
   q = text: names (run text tables);
 
-  # THE GATE'S SUBJECT (IN-05): a real inspector over a register where one bell carries `zone` and the
+  # THE GATE'S SUBJECT: a real inspector over a register where one bell carries `zone` and the
   # rest do not, plus `gong-3`, whose `zone = "b"` makes the inequality's answer non-empty.
   zoned =
     let
@@ -368,7 +368,7 @@ in
       };
     };
 
-    # ── THROUGH A REAL INSPECTOR: the gate's IN-05 subject, both entries ──
+    # ── THROUGH A REAL INSPECTOR: the gate's subject, both entries ──
     test-the-display-entry-reads-null-by-the-rule = {
       expr = {
         ne = names (zoned.show "SELECT name FROM carillon WHERE zone != 'a'");

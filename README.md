@@ -153,9 +153,11 @@ gen-select's constructors yield exactly nine tags, and `sel ? join`, `sel ? comp
 `sel ? fix` are all false. So a `JOIN` has no selector to compile to and routes to the fold — **a
 `JOIN` is not refused**. Five shapes that would answer wrong are refused by name instead: an unqualified column (in the select list, `WHERE`, `ON` or `ORDER BY`) that more than one item carries, an unqualified `ON` column no item in scope at that `JOIN` carries, `SELECT *` over a join whose sides share a column, a `*` or `t.*` inside a column list, and two output columns of one name. The qualified forms (`t.name`, `b.kind`) serve, a lone `t.*` is t's columns, and `ORDER BY` honours its qualifier whether or not the column is projected.
 
-**Null follows SQL.** A missing attribute reads as null. A comparison with null (`=`, `!=`, `<`,
-`<=`, `>`, `>=`, `LIKE`, `IN`) is never true, so `WHERE zone != 'a'` leaves out the rows with no
-`zone`, and `zone = 'a' OR zone != 'a'` is not every row. Nulls never join: a null `ON` key matches
+**Null follows SQL.** A missing attribute reads as null. A comparison whose column value is null
+(`=`, `!=`, `<`, `<=`, `>`, `>=`, `LIKE`, `IN`) is never true, so `WHERE zone != 'a'` leaves out the
+rows with no `zone`, and `zone = 'a' OR zone != 'a'` is not every row. That is about null values in
+the rows: the text has no null literal, so `NULL` written as an operand is not null (`zone = NULL` is
+refused by the parser, and inside `IN (…)` it is the string `'NULL'`). Nulls never join: a null `ON` key matches
 nothing, and a `LEFT JOIN` pads its row. `IS NULL` and `IS NOT NULL` select the null rows and the
 others. `ORDER BY` sorts a null as the empty string.
 
