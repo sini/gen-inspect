@@ -1230,5 +1230,20 @@ in
       expr = admitted.inspector.query "SELECT e.src FROM edge e JOIN adjudication a ON e.label = a.outcome";
       expectedError.msg = exactly adjudicationRefusal;
     };
+
+    # ── THE GRAMMAR HAS NO `NOT` ──
+    # `./tests/nulls.nix` reads a comparison with null as false at the atom, which keeps SQL's rows
+    # only while `AND` and `OR` are the combinators: `NOT` maps UNKNOWN to UNKNOWN but false to true.
+    # The refusal pinned here is what keeps that reading exact; a parser that admits `NOT` turns this
+    # cell red, and the executor must then carry three values. `IS NOT NULL` is its live control, in
+    # `./tests/nulls.nix`.
+    test-a-prefix-not-is-refused-by-the-parser = {
+      expr = builtins.deepSeq (genInspect.parseSql "SELECT name FROM bell WHERE NOT zone = 'a'") true;
+      expectedError.msg = exactly "sql-parser: expected column reference, got keyword";
+    };
+    test-a-prefix-not-before-parentheses-is-refused-by-the-parser = {
+      expr = builtins.deepSeq (genInspect.parseSql "SELECT name FROM bell WHERE NOT (zone = 'a')") true;
+      expectedError.msg = exactly "sql-parser: expected column reference, got keyword";
+    };
   };
 }

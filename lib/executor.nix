@@ -8,9 +8,9 @@
 # projection, `ORDER BY` and `LIMIT`. gen-select has neither a join nor a comprehension — measured,
 # its constructors yield exactly nine tags and `sel ? join` is false — so those constructs have no
 # selector to compile to and this fold is where they go. `WHERE` still compiles to gen-select, in
-# `astToSelector` below, which is the second route and is unchanged from the origin.
+# `astToSelector` below, which is the second route and is the origin's but for change (5).
 #
-# FOUR CHANGES AGAINST THE ORIGIN, EACH NAMED.
+# FIVE CHANGES AGAINST THE ORIGIN, EACH NAMED.
 #
 # (1) ★ THE KIND-ALIAS TABLE IS STRIPPED TO THE IDENTITY. The origin carried 23 entries mapping
 #     plural SQL table names to singular fleet kinds, and those entries sit AT KIND POSITION:
@@ -38,6 +38,12 @@
 #     served as SQL's range-variable rule reads it: a lone `t.*` is t's columns, an ORDER BY column is
 #     read from the row the query ranges over rather than from the projection, and an unqualified ON
 #     column is read from the row the join builds, refused when no item in scope at that JOIN carries it.
+#
+# (5) ★ NULL IS READ BY SQL'S RULE. A missing attribute reads as null; a comparison with null is never
+#     true (`compareWith`), nulls never join (`resolveJoin`), and `IS NULL` / `IS NOT NULL` select
+#     those rows. The origin compared with Nix's own operators, so `zone != 'a'` kept every row
+#     without a `zone`, a null ON key joined every other null key, and `<`, `<=`, `>`, `>=` against
+#     null aborted the query with `cannot compare … with null`.
 #
 # `lib` here is gen-prelude extended by `./extras.nix`, not nixpkgs `lib`; see that file's header.
 # The three nixpkgs names the origin used that the prelude does not publish —
@@ -193,6 +199,26 @@ let
     siblings = _: [ ];
   };
 
+  # ── A COMPARISON WITH NULL IS NEVER TRUE ──
+  # SQL's rule (ISO/IEC 9075-2 §8.2): a comparison with a null operand is UNKNOWN, and `WHERE` keeps a
+  # row only when its condition is TRUE. The grammar combines atoms with `AND` and `OR` only, and on
+  # Kleene's F < U < T the map sending T to true and U, F to false is a homomorphism for both, so
+  # reading UNKNOWN as false here, at the atom, keeps exactly SQL's rows for every tree. `NOT` is not a
+  # homomorphism (¬U = U, ¬false = true): the parser has no `NOT`, and one added must carry three
+  # values instead. Both operands are tested before `op` runs, so an ordering operator never reaches
+  # Nix's `cannot compare … with null`.
+  compareWith =
+    aliases: expr: op:
+    sel.when (
+      _id: ctx:
+      let
+        row = ctx.data _id;
+        l = resolveValue aliases row expr.left;
+        r = resolveValue aliases row expr.right;
+      in
+      l != null && r != null && op l r
+    );
+
   # Compile a WHERE AST node into a gen-select selector
   astToSelector =
     aliases: expr:
@@ -209,53 +235,17 @@ let
         (astToSelector aliases expr.right)
       ]
     else if expr.op == "=" then
-      sel.when (
-        _id: ctx:
-        let
-          row = ctx.data _id;
-        in
-        resolveValue aliases row expr.left == resolveValue aliases row expr.right
-      )
+      compareWith aliases expr (l: r: l == r)
     else if expr.op == "!=" then
-      sel.when (
-        _id: ctx:
-        let
-          row = ctx.data _id;
-        in
-        resolveValue aliases row expr.left != resolveValue aliases row expr.right
-      )
+      compareWith aliases expr (l: r: l != r)
     else if expr.op == ">" then
-      sel.when (
-        _id: ctx:
-        let
-          row = ctx.data _id;
-        in
-        resolveValue aliases row expr.left > resolveValue aliases row expr.right
-      )
+      compareWith aliases expr (l: r: l > r)
     else if expr.op == ">=" then
-      sel.when (
-        _id: ctx:
-        let
-          row = ctx.data _id;
-        in
-        resolveValue aliases row expr.left >= resolveValue aliases row expr.right
-      )
+      compareWith aliases expr (l: r: l >= r)
     else if expr.op == "<" then
-      sel.when (
-        _id: ctx:
-        let
-          row = ctx.data _id;
-        in
-        resolveValue aliases row expr.left < resolveValue aliases row expr.right
-      )
+      compareWith aliases expr (l: r: l < r)
     else if expr.op == "<=" then
-      sel.when (
-        _id: ctx:
-        let
-          row = ctx.data _id;
-        in
-        resolveValue aliases row expr.left <= resolveValue aliases row expr.right
-      )
+      compareWith aliases expr (l: r: l <= r)
     else if expr.op == "LIKE" then
       sel.when (
         _id: ctx:
@@ -336,7 +326,9 @@ let
               lv = resolveValue fullAliases (leftRow // joinRow) join.on.left;
               rv = resolveValue fullAliases (leftRow // joinRow) join.on.right;
             in
-            lv == rv
+            # NULLS NEVER JOIN: the ON equality is a comparison, so a null key matches nothing, a
+            # null key on the other side included. A LEFT JOIN pads that row.
+            lv != null && rv != null && lv == rv
           ) joinRows;
         in
         if matching == { } then
