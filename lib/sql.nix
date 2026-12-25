@@ -7,14 +7,17 @@
 # input to reach one example is what ADR-0037 forbids. The design records the alternative and its
 # reason: "gen-scope as an input, to reach the parser — ADR-0037. Copy with an origin header."
 #
-# THE WHOLE DIFF AGAINST THE ORIGIN IS THIS HEADER PLUS TWO ACCESSOR PATHS.
+# THE WHOLE DIFF AGAINST THE ORIGIN IS THIS HEADER, TWO ACCESSOR PATHS, ONE RESERVED WORD, THE
+# VALUES OF AN `IN` LIST AND FOUR REFUSALS.
 #   `lib.lists.findFirstIndex` → `lib.findFirstIndex`
 #   `lib.strings.toInt`        → `lib.toInt`
 # The `lib` this file takes is gen-prelude extended by `./extras.nix`, NOT nixpkgs `lib` — every gen
 # roster member's `lib/` is nixpkgs-lib-free (ADR-0014) — and the prelude publishes a FLAT surface,
 # so those two nested nixpkgs paths are the only names that could not survive the substitution
-# unchanged. Nothing else moved: the tokenizer, the classifier and the recursive-descent parser are
-# byte-identical to the origin.
+# unchanged. The reserved word is `OFFSET`, never read as a table's alias. In an `IN` list
+# `TRUE` and `FALSE` are the booleans, as they are after `=`, and `NULL` is dropped. The refusals are
+# `IN (NULL)` and a `LIKE` pattern that is `NULL`, a number or a boolean (`parsePrimary`), and an
+# aggregate and any text after the query (`parseSql`). Nothing else moved.
 #
 # STALENESS. Nothing here re-derives this copy from its origin; the design sequences that enforcer
 # to gate 2's guarantee row (§3b, "a staleness enforcer for the copied parser"). Until it exists, a
@@ -597,32 +600,38 @@ let
           else if op.value == "IN" then
             let
               rest1 = consume "(" (advance left.rest);
+              # `x IN ('a', NULL)` is true for 'a' and otherwise unknown, and nothing in the grammar negates
+              # a condition, so the NULL is dropped. As a Nix null it would match the rows without a value,
+              # as its word the text 'NULL'. A list of NULLs alone is never true, so it is refused.
               parseList =
-                acc: tks:
+                nulls: acc: tks:
                 let
                   item = peek tks;
                 in
                 if item == null then
                   throw "sql-parser: unexpected end in IN list"
                 else if item.type == "rparen" then
-                  {
-                    result = acc;
-                    rest = advance tks;
-                  }
+                  if nulls && acc == [ ] then
+                    throw "sql-parser: IN (NULL) is never true; use IS NULL to select the rows without a value"
+                  else
+                    {
+                      result = acc;
+                      rest = advance tks;
+                    }
                 else if item.type == "comma" then
-                  parseList acc (advance tks)
+                  parseList nulls acc (advance tks)
+                else if item.type == "keyword" && item.value == "NULL" then
+                  parseList true acc (advance tks)
                 else
                   let
                     val =
-                      if item.type == "string" then
-                        item.value
-                      else if item.type == "number" then
-                        item.value
+                      if item.type == "keyword" && (item.value == "TRUE" || item.value == "FALSE") then
+                        item.value == "TRUE"
                       else
                         item.value;
                   in
-                  parseList (acc ++ [ val ]) (advance tks);
-              list = parseList [ ] rest1;
+                  parseList nulls (acc ++ [ val ]) (advance tks);
+              list = parseList false [ ] rest1;
             in
             {
               result = {
@@ -640,6 +649,13 @@ let
             in
             if pattern == null then
               throw "sql-parser: expected pattern after LIKE"
+            else if pattern.type == "keyword" && pattern.value == "NULL" then
+              throw "sql-parser: LIKE NULL is never true; use IS NULL to select the rows without a value"
+            else if
+              pattern.type == "number"
+              || (pattern.type == "keyword" && (pattern.value == "TRUE" || pattern.value == "FALSE"))
+            then
+              throw "sql-parser: LIKE takes a text pattern, got ${toString pattern.value}; quote it: LIKE '${toString pattern.value}'"
             else
               {
                 result = {
