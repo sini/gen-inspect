@@ -1245,5 +1245,57 @@ in
       expr = builtins.deepSeq (genInspect.parseSql "SELECT name FROM bell WHERE NOT (zone = 'a')") true;
       expectedError.msg = exactly "sql-parser: expected column reference, got keyword";
     };
+
+    # ── NULL IN A LIST, AND AN ORDERING OVER VALUES THAT HAVE NONE ──
+    # A bare NULL was read as the text 'NULL'; a number after LIKE and each ordering aborted inside Nix.
+    # `NOT IN` is pinned because serving a NULL beside a value is right only while nothing negates it.
+    test-a-list-of-null-alone-is-refused-pointing-to-is-null = {
+      expr = builtins.deepSeq (genInspect.parseSql "SELECT name FROM bell WHERE zone IN (NULL, null)") true;
+      expectedError.msg = exactly "sql-parser: IN (NULL) is never true; use IS NULL to select the rows without a value";
+    };
+    test-not-in-is-refused-by-the-parser = {
+      expr = builtins.deepSeq (genInspect.parseSql "SELECT name FROM bell WHERE zone NOT IN ('a', NULL)") true;
+      expectedError.msg = exactly "sql-parser: unexpected operator 'NOT' in WHERE clause";
+    };
+    test-a-number-as-a-like-pattern-is-refused-by-name = {
+      expr = builtins.deepSeq (genInspect.parseSql "SELECT name FROM bell WHERE zone LIKE 5") true;
+      expectedError.msg = exactly "sql-parser: LIKE takes a text pattern, got 5; quote it: LIKE '5'";
+    };
+    test-a-boolean-as-a-like-pattern-is-refused-by-name = {
+      expr = builtins.deepSeq (genInspect.parseSql "SELECT name FROM bell WHERE zone LIKE true") true;
+      expectedError.msg = exactly "sql-parser: LIKE takes a text pattern, got TRUE; quote it: LIKE 'TRUE'";
+    };
+    test-like-null-is-refused-pointing-to-is-null = {
+      expr = builtins.deepSeq (genInspect.parseSql "SELECT name FROM bell WHERE zone LIKE NULL") true;
+      expectedError.msg = exactly "sql-parser: LIKE NULL is never true; use IS NULL to select the rows without a value";
+    };
+    test-a-number-ordered-against-a-text-is-refused-by-name = {
+      expr = genInspect.evalQuery (genInspect.parseSql "SELECT name FROM reel WHERE size < 'a'") {
+        reel.r = {
+          size = 3;
+        };
+      };
+      expectedError.msg = exactly "gen-inspect: `size < 'a'` puts a number against a text, which have no order; an ordering compares two numbers or two texts";
+    };
+    test-a-qualified-text-ordered-against-a-number-is-refused-by-name = {
+      expr = genInspect.evalQuery (genInspect.parseSql "SELECT name FROM reel WHERE reel.zone >= 3") {
+        reel.r = {
+          zone = "a";
+        };
+      };
+      expectedError.msg = exactly "gen-inspect: `reel.zone >= 3` puts a text against a number, which have no order; an ordering compares two numbers or two texts";
+    };
+    test-two-booleans-have-no-order = {
+      expr = genInspect.evalQuery (genInspect.parseSql "SELECT name FROM reel WHERE lit > FALSE") {
+        reel.r = {
+          lit = true;
+        };
+      };
+      expectedError.msg = exactly "gen-inspect: `lit > FALSE` puts a boolean against a boolean, which have no order; an ordering compares two numbers or two texts";
+    };
+    test-the-witness-entry-refuses-the-ordering-by-name = {
+      expr = q "SELECT name FROM tocsin WHERE name > 3";
+      expectedError.msg = exactly "gen-inspect: `name > 3` puts a text against a number, which have no order; an ordering compares two numbers or two texts";
+    };
   };
 }

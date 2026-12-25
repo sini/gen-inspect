@@ -10,7 +10,7 @@
 # selector to compile to and this fold is where they go. `WHERE` still compiles to gen-select, in
 # `astToSelector` below, which is the second route and is the origin's but for change (5).
 #
-# FIVE CHANGES AGAINST THE ORIGIN, EACH NAMED.
+# SIX CHANGES AGAINST THE ORIGIN, EACH NAMED.
 #
 # (1) ★ THE KIND-ALIAS TABLE IS STRIPPED TO THE IDENTITY. The origin carried 23 entries mapping
 #     plural SQL table names to singular fleet kinds, and those entries sit AT KIND POSITION:
@@ -44,6 +44,9 @@
 #     those rows. The origin compared with Nix's own operators, so `zone != 'a'` kept every row
 #     without a `zone`, a null ON key joined every other null key, and `<`, `<=`, `>`, `>=` against
 #     null aborted the query with `cannot compare … with null`.
+#
+# (6) ★ AN ORDERING OVER VALUES THAT HAVE NO ORDER IS REFUSED BY NAME (`ordering`). The origin handed
+#     both operands to Nix's `<`, so a number against a text aborted the query uncatchably.
 #
 # `lib` here is gen-prelude extended by `./extras.nix`, not nixpkgs `lib`; see that file's header.
 # The three nixpkgs names the origin used that the prelude does not publish —
@@ -219,6 +222,68 @@ let
       l != null && r != null && op l r
     );
 
+  # ── AN ORDERING NEEDS TWO VALUES THAT HAVE ONE ──
+  # Nix orders two numbers, two strings, two paths, and two lists by their first differing items; it
+  # aborts uncatchably on every other pair. `unorderable` is that offending pair, or null.
+  unorderable =
+    l: r:
+    let
+      both = p: p l && p r;
+      isNumber = v: builtins.isInt v || builtins.isFloat v;
+    in
+    if both isNumber || both builtins.isString || both builtins.isPath then
+      null
+    else if both builtins.isList then
+      if l == [ ] || r == [ ] then
+        null
+      else if builtins.head l == builtins.head r then
+        unorderable (builtins.tail l) (builtins.tail r)
+      else
+        unorderable (builtins.head l) (builtins.head r)
+    else
+      {
+        left = kindOfValue l;
+        right = kindOfValue r;
+      };
+
+  kindOfValue =
+    v:
+    {
+      int = "a number";
+      float = "a number";
+      string = "a text";
+      bool = "a boolean";
+      null = "a null";
+      lambda = "a function";
+    }
+    .${builtins.typeOf v} or "a ${builtins.typeOf v}";
+
+  # An operand as the query wrote it.
+  showOperand =
+    ref:
+    if builtins.isAttrs ref then
+      if ref.table == null then ref.column else "${ref.table}.${ref.column}"
+    else if builtins.isString ref then
+      "'${ref}'"
+    else if builtins.isBool ref then
+      (if ref then "TRUE" else "FALSE")
+    else
+      toString ref;
+
+  ordering =
+    expr: op: l: r:
+    # Two integers or two texts pass on their type alone: this runs once per row.
+    if (builtins.isInt l && builtins.isInt r) || (builtins.isString l && builtins.isString r) then
+      op l r
+    else
+      let
+        pair = unorderable l r;
+      in
+      if pair == null then
+        op l r
+      else
+        throw "gen-inspect: `${showOperand expr.left} ${expr.op} ${showOperand expr.right}` puts ${pair.left} against ${pair.right}, which have no order; an ordering compares two numbers or two texts";
+
   # Compile a WHERE AST node into a gen-select selector
   astToSelector =
     aliases: expr:
@@ -239,13 +304,13 @@ let
     else if expr.op == "!=" then
       compareWith aliases expr (l: r: l != r)
     else if expr.op == ">" then
-      compareWith aliases expr (l: r: l > r)
+      compareWith aliases expr (ordering expr (l: r: l > r))
     else if expr.op == ">=" then
-      compareWith aliases expr (l: r: l >= r)
+      compareWith aliases expr (ordering expr (l: r: l >= r))
     else if expr.op == "<" then
-      compareWith aliases expr (l: r: l < r)
+      compareWith aliases expr (ordering expr (l: r: l < r))
     else if expr.op == "<=" then
-      compareWith aliases expr (l: r: l <= r)
+      compareWith aliases expr (ordering expr (l: r: l <= r))
     else if expr.op == "LIKE" then
       sel.when (
         _id: ctx:

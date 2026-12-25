@@ -253,6 +253,202 @@ in
       };
     };
 
+    # The quoted text is a value like any other; the bare word is refused by the parser
+    # (`ci/tests-error.nix`), which a caller can catch.
+    test-the-text-null-in-a-list-is-a-text = {
+      expr = {
+        quoted = names (run "SELECT name FROM reel WHERE zone IN ('NULL')" { reel.r.zone = "NULL"; });
+        bare = map (text: (builtins.tryEval (builtins.deepSeq (genInspect.parseSql text) null)).success) [
+          "SELECT name FROM bell WHERE zone IN (NULL)"
+          "SELECT name FROM bell WHERE zone IN (NULL, null)"
+          "SELECT name FROM bell WHERE zone NOT IN ('a', NULL)"
+          "SELECT name FROM bell WHERE zone = NULL"
+          "SELECT name FROM bell WHERE zone LIKE NULL"
+          "SELECT name FROM bell WHERE zone LIKE 5"
+          "SELECT name FROM bell WHERE zone LIKE true"
+          "SELECT name FROM bell WHERE zone LIKE FALSE"
+        ];
+      };
+      expected = {
+        quoted = [ "r" ];
+        bare = [
+          false
+          false
+          false
+          false
+          false
+          false
+          false
+          false
+        ];
+      };
+    };
+
+    # Beside a value a bare NULL matches nothing: not the text 'NULL', not a null or missing value, not a
+    # list that holds a null.
+    test-null-beside-a-value-in-a-list-matches-nothing = {
+      expr =
+        let
+          reel = {
+            a.zone = "a";
+            text.zone = "NULL";
+            null.zone = null;
+            missing = { };
+            list.zone = [
+              null
+              "x"
+            ];
+          };
+          q' = where: names (run "SELECT name FROM reel WHERE ${where}" { inherit reel; });
+        in
+        {
+          after = q' "zone IN ('a', NULL)";
+          before = q' "zone IN (NULL, 'a')";
+          several = q' "zone IN (NULL, 'a', null)";
+          alone = q' "zone IN ('a')";
+        };
+      expected = {
+        after = [ "a" ];
+        before = [ "a" ];
+        several = [ "a" ];
+        alone = [ "a" ];
+      };
+    };
+
+    # An unquoted word after LIKE is still read as a text.
+    test-control-an-unquoted-like-pattern-is-served = {
+      expr = names (
+        run "SELECT name FROM reel WHERE zone LIKE abc" {
+          reel = {
+            r.zone = "abc";
+            s.zone = "b";
+          };
+        }
+      );
+      expected = [ "r" ];
+    };
+
+    # `TRUE` in a list is the boolean, as it is after `=`; the quoted `'TRUE'` is a text.
+    test-a-boolean-in-a-list-is-the-boolean = {
+      expr =
+        let
+          reel = {
+            lit.flag = true;
+            dark.flag = false;
+            text.flag = "TRUE";
+          };
+          g = where: names (run "SELECT name FROM reel WHERE ${where}" { inherit reel; });
+        in
+        {
+          yes = g "flag IN (TRUE)";
+          no = g "flag IN (FALSE)";
+          either = g "flag IN (TRUE, false)";
+          quoted = g "flag IN ('TRUE')";
+          equals = g "flag = TRUE";
+        };
+      expected = {
+        yes = [ "lit" ];
+        no = [ "dark" ];
+        either = [
+          "dark"
+          "lit"
+        ];
+        quoted = [ "text" ];
+        equals = [ "lit" ];
+      };
+    };
+
+    # ── AN ORDERING NEEDS TWO VALUES THAT HAVE ONE ──
+    # Every pair without an order is refused where a caller can catch it (`false`), under each
+    # operator; the message is pinned in `ci/tests-error.nix`. Before, each aborted the evaluation.
+    test-an-ordering-without-an-order-is-catchable = {
+      expr =
+        let
+          caught =
+            row: where:
+            (builtins.tryEval (
+              builtins.deepSeq (run "SELECT name FROM reel WHERE ${where}" { reel.r = row; }) null
+            )).success;
+        in
+        {
+          operators = map (op: caught { size = 3; } "size ${op} 'a'") [
+            "<"
+            "<="
+            ">"
+            ">="
+          ];
+          columns = caught {
+            size = 3;
+            zone = "a";
+          } "zone < size";
+          boolean = caught { lit = true; } "lit > FALSE";
+          set = caught { lamp.oil = 1; } "lamp > 1";
+          list = caught {
+            low = [
+              1
+              "a"
+            ];
+            high = [
+              1
+              2
+            ];
+          } "low < high";
+          listAgainstText = caught { low = [ 1 ]; } "low < 'a'";
+        };
+      expected = {
+        operators = [
+          false
+          false
+          false
+          false
+        ];
+        columns = false;
+        boolean = false;
+        set = false;
+        list = false;
+        listAgainstText = false;
+      };
+    };
+
+    # The control: every pair Nix orders keeps its answer, and equality across kinds is not an ordering.
+    test-control-an-ordering-with-an-order-is-served = {
+      expr =
+        let
+          holds = row: where: run "SELECT name FROM reel WHERE ${where}" { reel.r = row; } != [ ];
+          lists = {
+            short = [ 1 ];
+            long = [
+              1
+              "a"
+            ];
+            high = [
+              2
+              "a"
+            ];
+          };
+        in
+        {
+          float = holds { size = 2.5; } "size > 2";
+          text = holds { zone = "b"; } "zone > 'a'";
+          prefix = holds lists "short < long";
+          firstItemDecides = holds lists "long < high";
+          same = holds lists "long <= long";
+          equal = holds { size = 3; } "size = 'a'";
+          unequal = holds { size = 3; } "size != 'a'";
+          skipped = holds { size = 3; } "size = 3 OR size < 'a'";
+        };
+      expected = {
+        float = true;
+        text = true;
+        prefix = true;
+        firstItemDecides = true;
+        same = true;
+        equal = false;
+        unequal = true;
+        skipped = true;
+      };
+    };
+
     # ── NULLS NEVER JOIN ──
     # Before: `n` and `z` each joined `r2` and `r3`, four rows from null = null.
     test-null-keys-never-join = {

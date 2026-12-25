@@ -156,10 +156,18 @@ gen-select's constructors yield exactly nine tags, and `sel ? join`, `sel ? comp
 **Null follows SQL.** A missing attribute reads as null. A comparison whose column value is null
 (`=`, `!=`, `<`, `<=`, `>`, `>=`, `LIKE`, `IN`) is never true, so `WHERE zone != 'a'` leaves out the
 rows with no `zone`, and `zone = 'a' OR zone != 'a'` is not every row. That is about null values in
-the rows: the text has no null literal, so `NULL` written as an operand is not null (`zone = NULL` is
-refused by the parser, and inside `IN (…)` it is the string `'NULL'`). Nulls never join: a null `ON` key matches
+the rows: the text has no null literal, so the parser refuses a condition that `NULL` makes never true
+(`zone = NULL`, `zone LIKE NULL`, `zone IN (NULL)`) and points to `IS NULL`. Beside a value in a list
+`NULL` matches nothing: `zone IN ('a', NULL)` finds the rows with `'a'`. The language has no negation
+(`NOT IN` and a prefix `NOT` are refused), so no query can tell unknown from false. The quoted `'NULL'` is a text like
+any other. Nulls never join: a null `ON` key matches
 nothing, and a `LEFT JOIN` pads its row. `IS NULL` and `IS NOT NULL` select the null rows and the
 others. `ORDER BY` sorts a null as the empty string.
+
+**An ordering needs two values that have one.** `<`, `<=`, `>` and `>=` compare two numbers or two
+texts. A number against a text, or a boolean or a set on either side, is refused by name when a row
+brings the pair together, naming the comparison and the two kinds. `=` and `!=` take any two values:
+a number and a text are simply not equal.
 
 ## Reachability and `why`
 
