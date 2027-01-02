@@ -170,6 +170,7 @@ staleness enforcer for the copied parser.
 ```
 nix develop ./ci --command ci                # the cells, per cell, guarded
 nix develop ./ci --command ci --tests-error  # the refusals, asserted by message, guarded
+nix develop ./ci --command ci --tests-process  # cost, one evaluator process per reading
 nix flake check ./ci                    # the suites, through the batch asserter; unguarded
 nix-unit --flake ./ci#tests             # the same cells, per cell; unguarded
 nix-unit --flake ./ci#testsError        # the refusals, asserted by message; unguarded

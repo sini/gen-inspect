@@ -497,6 +497,122 @@ in
       };
     };
 
+    # Served under a growing relation (no negation in its support): true, and no derivation offered.
+    test-a-served-atom-of-a-growing-relation-has-no-derivation = {
+      expr =
+        brief
+          (verdicts {
+            model = solve [ ] (
+              chain
+              ++ [
+                {
+                  head = "x";
+                  relata = [ ];
+                }
+              ]
+            ) { complete = false; };
+            declarations = chain;
+          } [ "y" ]).atoms.y;
+      expected = {
+        verdict = "true";
+        flag = "P";
+        inBase = true;
+        evidence = "none";
+        nodes = [ ];
+        rules = 1;
+        derivations = false;
+      };
+    };
+
+    # A declaration whose body differs from the rule in its negative part alone is not bound.
+    test-a-declaration-differing-in-its-negative-body-names-no-node = {
+      expr =
+        let
+          rule = {
+            head = "e";
+            pos = [ "x" ];
+            neg = [ "q" ];
+            relata = [
+              "a"
+              "b"
+            ];
+          };
+          ds = [
+            rule
+            {
+              head = "x";
+              relata = [ ];
+            }
+          ];
+          other = {
+            head = "e";
+            pos = [ "x" ];
+            relata = [
+              "c"
+              "d"
+            ];
+          };
+        in
+        (verdicts {
+          model = solve [
+            "a"
+            "b"
+          ] ds { };
+          declarations = ds ++ [ other ];
+        } [ "e" ]).atoms.e.nodes;
+      expected = [
+        "a"
+        "b"
+      ];
+    };
+
+    test-one-head-with-many-rules-names-its-nodes = {
+      expr =
+        map
+          (
+            count:
+            let
+              ds = builtins.genList (i: {
+                head = "h";
+                pos = [ "f${toString i}" ];
+                relata = [
+                  "a"
+                  "b"
+                ];
+              }) count;
+              r =
+                (verdicts {
+                  model = solve [
+                    "a"
+                    "b"
+                  ] ds { };
+                  declarations = ds;
+                } [ "h" ]).atoms.h;
+            in
+            {
+              rules = builtins.length r.rules;
+              inherit (r) nodes;
+            }
+          )
+          [
+            64
+            256
+          ];
+      expected =
+        map
+          (rules: {
+            inherit rules;
+            nodes = [
+              "a"
+              "b"
+            ];
+          })
+          [
+            64
+            256
+          ];
+    };
+
     # An asserted atom is true with no rule behind it, so no evidence is supplied.
     test-an-asserted-atom-is-true-with-no-derivation = {
       expr =

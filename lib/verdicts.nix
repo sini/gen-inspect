@@ -51,7 +51,13 @@ let
     );
 
   sortUnique = xs: lib.sort (a: b: a < b) (lib.unique xs);
-  sameBody = a: b: sortUnique a.pos == sortUnique b.pos && sortUnique a.neg == sortUnique b.neg;
+  # A rule body is a set of literals on each side, so this is the identity of a body.
+  bodyKey =
+    r:
+    builtins.toJSON [
+      (sortUnique r.pos)
+      (sortUnique r.neg)
+    ];
 
   checkModel =
     model:
@@ -124,13 +130,10 @@ let
               } (_: true) atom
             else
               [ ];
-          bound = builtins.filter (
-            d:
-            let
-              r = program.rule d;
-            in
-            builtins.any (sameBody r) rules
-          ) (declared.${atom} or [ ]);
+          # The head's bodies are keyed once, so a head with many rules costs one lookup per
+          # declaration, never a comparison with every rule.
+          bodies = set (map bodyKey rules);
+          bound = builtins.filter (d: bodies ? ${bodyKey (program.rule d)}) (declared.${atom} or [ ]);
           relata = lib.unique (map (d: d.relata) bound);
         in
         {

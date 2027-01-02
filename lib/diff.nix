@@ -2,6 +2,11 @@
 # stayed but record a different origin. It reads two values `materializeIr` already built and solves
 # nothing.
 #
+# ── THE ORDER OF A RULE BODY IS NOT A DIFFERENCE ──
+# A body is a set of literals, and `materializeIr` records it as it was written. Two origins that are
+# unequal as records are compared again with each derivation's literals taken as a set, each with its
+# sign, and the derivations in one order. Only a pair that already differs is rebuilt.
+#
 # ── IDENTITY ──
 # An edge is its IR key, `[label,src,dst]`; a node is `[kind,id]`. Membership is by identity alone:
 # node attributes are never read, and a shared edge whose recorded origin differs is listed under
@@ -9,9 +14,12 @@
 # its identity and nothing more. Each list is sorted by identity, so the answer does not move with
 # declaration order.
 #
-# ── NEVER ABSENCE FOR AN UNSETTLED ANSWER ──
-# An undefined or incomplete model has no IR: `materializeIr` refuses it (gen-program's `ruleEdges`).
-# This reading forces each operand's `origins`, which is where that refusal lives, and catches nothing.
+# ── THE REFUSALS OF `ruleEdges` REACH THE CALLER ──
+# `materializeIr` refuses an undefined labelled or promoted head, and a growing relation with one
+# (gen-program's `ruleEdges`). This reading forces each operand's `origins`, which is where that
+# refusal lives, and catches nothing. An atom no edge or node depends on may be undefined, or a
+# relation with no such declaration still growing, and the IR exists: the difference is then over its
+# edges and nodes alone, and says nothing about those atoms (`verdicts` does).
 #
 # It is a difference of membership and recorded origin, not of configurations: nothing is claimed about
 # outputs, and an empty answer says nothing about two evaluations sharing a result.
@@ -57,6 +65,40 @@ let
   # The rows of `a` whose identity `b` lacks, in identity order.
   without = a: b: builtins.attrValues (builtins.removeAttrs a (builtins.attrNames b));
 
+  literalSet = xs: lib.sort (a: b: a < b) (lib.unique xs);
+  derivationSet =
+    ds:
+    lib.sort (a: b: a < b) (
+      map (
+        d:
+        builtins.toJSON {
+          rule = d.rule // {
+            pos = literalSet d.rule.pos;
+            neg = literalSet d.rule.neg;
+          };
+          fired = literalSet (
+            map (
+              l:
+              builtins.toJSON [
+                l.sign
+                l.atom
+                l.verdict
+              ]
+            ) d.fired
+          );
+        }
+      ) ds
+    );
+  # An origin with every body read as a set. A field the record does not carry is left absent.
+  unordered =
+    origin:
+    origin
+    // lib.optionalAttrs (origin ? derivations) { derivations = derivationSet origin.derivations; }
+    // lib.optionalAttrs (origin ? promotions) {
+      promotions = map (p: p // { derivations = derivationSet p.derivations; }) origin.promotions;
+    };
+  changed = a: b: a != b && unordered a != unordered b;
+
   edgeRow = e: { inherit (e) label src dst; };
   nodeRow = n: { inherit (n) kind id; };
 
@@ -80,7 +122,7 @@ let
         nodes = map nodeRow (without beforeNodes afterNodes);
       };
       originChanged.edges = map (k: edgeRow beforeEdges.${k}) (
-        builtins.filter (k: before.origins.${k} != after.origins.${k}) (
+        builtins.filter (k: changed before.origins.${k} after.origins.${k}) (
           builtins.attrNames (builtins.intersectAttrs afterEdges beforeEdges)
         )
       );

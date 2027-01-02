@@ -4,6 +4,7 @@
 # are `../tests-error.nix`'s.
 {
   genInspect,
+  genProgram,
   admitted,
   withdrawn,
   ...
@@ -81,6 +82,124 @@ let
     }
   );
 
+  # One edge-labelled head over the given bodies, as an IR.
+  headed =
+    declarations:
+    let
+      model = genProgram.model {
+        prior = null;
+        program = genProgram.program [
+          "a"
+          "b"
+        ] declarations;
+        interpretation = [ ];
+        complete = true;
+      };
+    in
+    {
+      inherit (model) undefinedAtoms;
+      ir = genInspect.materializeIr {
+        inherit declarations model;
+        register.v = {
+          a = { };
+          b = { };
+        };
+        relations = { };
+        minted = {
+          nodes = { };
+          edges = [ ];
+        };
+      };
+    };
+  edge = {
+    head = "e";
+    label = "l";
+    relata = [
+      "a"
+      "b"
+    ];
+  };
+  fact = head: {
+    inherit head;
+    relata = [ ];
+  };
+  twoRules =
+    flip:
+    let
+      body = xs: if flip then reversed xs else xs;
+    in
+    (headed (
+      map fact [
+        "m"
+        "n"
+        "o"
+        "z"
+      ]
+      ++ [
+        (
+          edge
+          // {
+            pos = body [
+              "m"
+              "z"
+            ];
+          }
+        )
+        (
+          edge
+          // {
+            pos = body [
+              "n"
+              "o"
+            ];
+          }
+        )
+      ]
+    )).ir;
+  unsettled = headed [
+    (fact "t")
+    (edge // { pos = [ "t" ]; })
+    {
+      head = "p";
+      neg = [ "q" ];
+      relata = [ ];
+    }
+    {
+      head = "q";
+      neg = [ "p" ];
+      relata = [ ];
+    }
+  ];
+  # The rule edge's origin with its one literal under `sign`.
+  signed =
+    sign:
+    a
+    // {
+      origins = a.origins // {
+        ${k} = {
+          declarations = [ ];
+          facts = [ ];
+          derivations = [
+            {
+              rule = {
+                head = "h";
+                pos = if sign == "pos" then [ "x" ] else [ ];
+                neg = if sign == "neg" then [ "x" ] else [ ];
+              };
+              fired = [
+                {
+                  atom = "x";
+                  inherit sign;
+                  verdict = "true";
+                }
+              ];
+            }
+          ];
+          promotions = [ ];
+        };
+      };
+    };
+
   unread = throw "read";
   answers = e: (builtins.tryEval (builtins.deepSeq e true)).success;
   bombed = ir: ir // { nodes = map (n: n // { attrs = unread; }) ir.nodes; };
@@ -153,21 +272,68 @@ in
       expected = nothing;
     };
 
-    # The recorded origin keeps a rule body as it was written, so a rewritten body is listed.
-    test-a-rewritten-rule-body-is-a-changed-origin = {
+    # The IR records a rule body as it was written; a body is a set, so its order is no difference.
+    test-a-reordered-rule-body-is-no-changed-origin = {
+      expr = {
+        inherit
+          (diff {
+            before = a;
+            after = rebodied;
+          })
+          originChanged
+          ;
+        rewritten = a.origins.${k} != rebodied.origins.${k};
+      };
+      expected = {
+        originChanged.edges = [ ];
+        rewritten = true;
+      };
+    };
+
+    # Two rules of one head, both bodies rewritten, so the recorded derivations also change places.
+    test-reordered-bodies-of-one-head-are-no-changed-origin = {
+      expr = {
+        inherit
+          (diff {
+            before = twoRules false;
+            after = twoRules true;
+          })
+          originChanged
+          ;
+        rewritten = (twoRules false).origins != (twoRules true).origins;
+      };
+      expected = {
+        originChanged.edges = [ ];
+        rewritten = true;
+      };
+    };
+
+    # The same atoms under the other sign are another origin.
+    test-a-literal-with-another-sign-is-a-changed-origin = {
       expr = diff {
-        before = a;
-        after = rebodied;
+        before = signed "pos";
+        after = signed "neg";
       };
       expected = nothing // {
-        originChanged.edges = [
-          {
-            label = "enrolled";
-            src = "hemony";
-            dst = "full-circle";
-          }
-          rings
+        originChanged.edges = [ rings ];
+      };
+    };
+
+    # An undefined atom that no edge depends on leaves the IR, and the difference says nothing of it.
+    test-an-undefined-atom-with-no-edge-leaves-a-snapshot = {
+      expr = {
+        inherit (unsettled) undefinedAtoms;
+        answer = diff {
+          before = unsettled.ir;
+          after = unsettled.ir;
+        };
+      };
+      expected = {
+        undefinedAtoms = [
+          "p"
+          "q"
         ];
+        answer = nothing;
       };
     };
 

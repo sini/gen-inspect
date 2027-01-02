@@ -359,14 +359,18 @@ inspector refuses, on an undefined head or a growing relation.
 **`evidence` is `"derivation"` or `"none"`.** `derivations` (every rule of the atom whose body the
 model makes true, one step) is present for a settled `"true"` only. **`"none"` says no evidence is
 supplied here. It is not a proof of absence, and not an explanation of why something does not hold.**
+A derivation is one step, not a proof: an atom the interpretation asserts may read `"true"` with
+evidence `"none"`, while atoms on a ring through it cite each other.
 
 **A diff** is of membership, by `[label, src, dst]` for an edge and `[kind, id]` for a node, with each
 list sorted. `added` edges carry `after`'s origin, `removed` rows are identity only, and
-`originChanged` lists the edges present in both whose recorded origin differs, a rewritten rule body
-included. **It is not a difference of configurations:** node attributes are not read, no removed
+`originChanged` lists the edges present in both whose recorded origin differs, a changed rule
+included; the order of a rule body does not count. **It is not a difference of configurations:** node attributes are not read, no removed
 output is claimed, and an empty answer does not mean two evaluations give equal results. Two
-different derivations that record equal origins are not listed. A snapshot of an undefined or growing
-model does not exist: the same refusal reaches the caller of `diff`.
+different derivations that record equal origins are not listed. The refusals of `ruleEdges` reach the
+caller of `diff`: an undefined labelled or promoted head, or a growing relation with one. Any other
+undefined atom, or a growing relation with no such declaration, still gives a snapshot: `diff` then
+answers over its edges and nodes and says nothing about the unsettled atoms, which `verdicts` reads.
 
 ## The example
 
@@ -514,6 +518,7 @@ machines, users and networks, and this library's vocabulary is invented end to e
 ```
 nix develop ./ci --command ci                # the cells, per cell, guarded
 nix develop ./ci --command ci --tests-error  # the refusals, asserted by message, guarded
+nix develop ./ci --command ci --tests-process  # cost, one evaluator process per reading
 nix flake check ./ci                    # the suites, through the batch asserter; unguarded
 nix-unit --flake ./ci#tests             # the same cells, per cell; unguarded
 nix-unit --flake ./ci#testsError        # the refusals, asserted by message; unguarded

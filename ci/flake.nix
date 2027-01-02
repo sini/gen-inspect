@@ -118,6 +118,9 @@
       # ./tests is what keeps that split structural rather than conventional.
       extraModules = [
         ./tests-error.nix
+        # The per-process cells: a cost is a count over one evaluator process, read by
+        # `ci --tests-process`, never a check.
+        ./tests-process.nix
       ];
     };
 }

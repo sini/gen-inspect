@@ -1409,8 +1409,7 @@ in
       };
       expectedError.msg = exactly "gen-inspect.diff: `before` is not a snapshot with nodes, edges, origins but a value of type list";
     };
-    # An unsettled answer is refused upstream and never read as absence, even by a caller who asks
-    # only for the nodes.
+    # `ruleEdges`' refusals reach the caller, even one who asks only for the nodes.
     test-diff-does-not-catch-the-undefined-head-refusal = {
       expr =
         (genInspect.diff {
