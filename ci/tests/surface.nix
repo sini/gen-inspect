@@ -43,6 +43,7 @@ in
         "astToSelector"
         "checkQuery"
         "compile"
+        "diff"
         "evalQuery"
         "evalWitnessed"
         "fromGraph"
@@ -54,6 +55,7 @@ in
         "reservedNames"
         "selectIr"
         "tokenize"
+        "verdicts"
       ];
     };
 

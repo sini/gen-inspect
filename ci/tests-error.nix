@@ -139,6 +139,34 @@ let
     minted = emptyMint;
   };
 
+  verdictModel = genProgram.model {
+    program = genProgram.program [ ] [ ];
+    interpretation = [ ];
+    prior = null;
+    complete = true;
+  };
+  growingIr = genInspect.materializeIr {
+    register.v = {
+      a = { };
+      b = { };
+    };
+    relations = { };
+    minted = emptyMint;
+    declarations = [ (builtins.head cycleDeclarations) ];
+    model = genProgram.model {
+      program =
+        genProgram.program
+          [
+            "a"
+            "b"
+          ]
+          [ (builtins.head cycleDeclarations) ];
+      interpretation = [ ];
+      prior = null;
+      complete = false;
+    };
+  };
+
   # ── THE FIXTURE FOR THE UNDEFINED HEAD ──
   # A negative cycle, `reach:a:b :- not held:a:b` and `held:a:b :- not reach:a:b`: the well-founded
   # model leaves `reach:a:b` UNDEFINED (ADR-0020). Its control, the same fixture without `held`, is in
@@ -1296,6 +1324,109 @@ in
     test-the-witness-entry-refuses-the-ordering-by-name = {
       expr = q "SELECT name FROM tocsin WHERE name > 3";
       expectedError.msg = exactly "gen-inspect: `name > 3` puts a text against a number, which have no order; an ordering compares two numbers or two texts";
+    };
+
+    # ── `verdicts`: every refusal names the reading. The answers are `./tests/verdicts.nix`'s. ──
+    test-verdicts-refuses-a-model-that-is-not-a-result-record = {
+      expr = genInspect.verdicts {
+        model = { inherit (genProgram) model; };
+        declarations = [ ];
+      };
+      expectedError.msg = exactly "gen-inspect.verdicts: `model` is not a gen-program result record; missing field(s): resolve, rules, complete, verdict, trueAtoms, undefinedAtoms, falseAtoms, withheldAtoms";
+    };
+    test-verdicts-refuses-a-model-that-is-not-a-set = {
+      expr = genInspect.verdicts {
+        model = [ ];
+        declarations = [ ];
+      };
+      expectedError.msg = exactly "gen-inspect.verdicts: `model` is not a gen-program result record but a value of type list";
+    };
+    test-verdicts-refuses-declarations-that-are-no-list = {
+      expr = genInspect.verdicts {
+        model = verdictModel;
+        declarations = { };
+      };
+      expectedError.msg = exactly "gen-inspect.verdicts: `declarations` is a list of declarations, not a value of type set";
+    };
+    test-verdicts-refuses-a-declaration-with-no-head = {
+      expr =
+        (genInspect.verdicts {
+          model = verdictModel;
+          declarations = [ { relata = [ ]; } ];
+        } [ "a" ]).atoms.a.nodes;
+      expectedError.msg = exactly "gen-inspect.verdicts: every declaration is a set with a string `head`";
+    };
+    test-verdicts-refuses-one-atom-given-for-the-list = {
+      expr = genInspect.verdicts {
+        model = verdictModel;
+        declarations = [ ];
+      } "a";
+      expectedError.msg = exactly "gen-inspect.verdicts: the atoms are a list of strings, not a value of type string";
+    };
+    test-verdicts-refuses-an-atom-that-is-no-string = {
+      expr =
+        genInspect.verdicts
+          {
+            model = verdictModel;
+            declarations = [ ];
+          }
+          [
+            "a"
+            1
+          ];
+      expectedError.msg = exactly "gen-inspect.verdicts: an atom is a string, and the list holds a value of type int";
+    };
+    test-verdicts-refuses-an-unknown-argument = {
+      expr = genInspect.verdicts {
+        model = verdictModel;
+        declarations = [ ];
+        atoms = [ ];
+      };
+      expectedError.msg = exactly (
+        refusals.unknownOption "gen-inspect.verdicts" [ "model" "declarations" ] "atoms"
+      );
+    };
+
+    # ── `diff` ──
+    test-diff-refuses-an-inspector-given-for-its-facts = {
+      expr = genInspect.diff {
+        before = admitted.inspector;
+        after = admitted.inspector.facts;
+      };
+      expectedError.msg = exactly "gen-inspect.diff: `before` is not a snapshot; missing field(s): nodes, edges, origins";
+    };
+    test-diff-refuses-a-snapshot-missing-one-field = {
+      expr = genInspect.diff {
+        before = admitted.inspector.facts;
+        after = removeAttrs admitted.inspector.facts [ "origins" ];
+      };
+      expectedError.msg = exactly "gen-inspect.diff: `after` is not a snapshot; missing field(s): origins";
+    };
+    test-diff-refuses-an-operand-that-is-no-set = {
+      expr = genInspect.diff {
+        before = [ ];
+        after = admitted.inspector.facts;
+      };
+      expectedError.msg = exactly "gen-inspect.diff: `before` is not a snapshot with nodes, edges, origins but a value of type list";
+    };
+    # An unsettled answer is refused upstream and never read as absence, even by a caller who asks
+    # only for the nodes.
+    test-diff-does-not-catch-the-undefined-head-refusal = {
+      expr =
+        (genInspect.diff {
+          before = admitted.inspector.facts;
+          after = cycleIr;
+        }).added.nodes;
+      expectedError.msg =
+        "^" + genPrelude.escapeRegex "gen-program.ruleEdges: 'reach:a:b' is UNDEFINED (U)";
+    };
+    test-diff-does-not-catch-the-growing-relation-refusal = {
+      expr =
+        (genInspect.diff {
+          before = growingIr;
+          after = admitted.inspector.facts;
+        }).added.nodes;
+      expectedError.msg = contains "gen-program.ruleEdges: the relation is still growing (complete = false)";
     };
   };
 }

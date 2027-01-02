@@ -295,6 +295,79 @@ row's witness. Re-running the query over it gives the same rows. Unlike `select`
 not need both endpoints kept: the graph is lifted over the kept node ids plus every kept edge
 endpoint, so a walk over the IR′ agrees with `reaches` over it.
 
+## Verdicts and differences
+
+Two functions answer without an inspector. `verdicts { model; declarations; } atoms` reads a solved
+gen-program model atom by atom. `diff { before; after; }` compares two IRs.
+
+Save as `readings.nix` at the repository root and run `nix eval --json --impure --file readings.nix`:
+
+```nix
+let
+  gen = (builtins.getFlake "github:sini/gen").lib.roster;
+  inspect = import ./lib { inherit (gen) prelude graph select scope program; };
+
+  allow = {
+    head = "allow:web:db";
+    relata = [ "web" "db" ];
+    label = "reaches";
+    neg = [ "quarantined:db" ];
+  };
+  solve = declarations: gen.program.model {
+    prior = null;
+    program = gen.program.program [ "web" "db" ] declarations;
+    interpretation = [ ];
+    complete = true;
+  };
+  snapshot = declarations: inspect.materializeIr {
+    inherit declarations;
+    register.host = { web = { }; db = { }; };
+    relations = { };
+    model = solve declarations;
+    minted = { nodes = { }; edges = [ ]; };
+  };
+
+  quarantined = [ allow { head = "quarantined:db"; relata = [ "db" ]; } ];
+  released = [ allow ];
+in
+{
+  verdicts = (inspect.verdicts {
+    model = solve quarantined;
+    declarations = quarantined;
+  } [ "allow:web:db" "allow:web:bd" ]).atoms;
+
+  diff = inspect.diff {
+    before = snapshot quarantined;
+    after = snapshot released;
+  };
+}
+```
+
+`allow:web:db` reads `verdict = "false"`, `inBase = true`: the program mentions it and does not derive
+it. The misspelt `allow:web:bd` reads `verdict = "false"` too, with `inBase = false`: **a misspelt
+atom is answered, not refused, so read `inBase`.** The diff lists the one `reaches` edge under
+`added.edges`, with its origin.
+
+**A verdict** is one of four values, never merged: `"true"`, `"false"`, `"undefined"` (the
+well-founded model's third value) and `"withheld"` (the relation is still growing, so no answer is
+sound yet, for a misspelt atom too). `flag` is gen-program's own letter, `rules` the keys of the
+model's rules for the atom, and `complete` whether the relation is closed. `nodes` are the relata of
+the declarations whose rule is in the model; a head whose declarations disagree on relata names none,
+as do declarations of another model. An atom asked twice is answered once. It answers where the
+inspector refuses, on an undefined head or a growing relation.
+
+**`evidence` is `"derivation"` or `"none"`.** `derivations` (every rule of the atom whose body the
+model makes true, one step) is present for a settled `"true"` only. **`"none"` says no evidence is
+supplied here. It is not a proof of absence, and not an explanation of why something does not hold.**
+
+**A diff** is of membership, by `[label, src, dst]` for an edge and `[kind, id]` for a node, with each
+list sorted. `added` edges carry `after`'s origin, `removed` rows are identity only, and
+`originChanged` lists the edges present in both whose recorded origin differs, a rewritten rule body
+included. **It is not a difference of configurations:** node attributes are not read, no removed
+output is claimed, and an empty answer does not mean two evaluations give equal results. Two
+different derivations that record equal origins are not listed. A snapshot of an undefined or growing
+model does not exist: the same refusal reaches the caller of `diff`.
+
 ## The example
 
 `examples/fleet/` carries a campanology register whose rule derives **one edge no declaration

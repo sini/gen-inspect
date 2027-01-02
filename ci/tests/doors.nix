@@ -2,8 +2,8 @@
 # published step of gen-inspect that takes a RECORD catches its own violations, at its own
 # application, catchably.
 #
-# `graphSubject { kind?; } { nodes; perLabel; }` and `fromGraph`, the same two steps with `materializeIr`
-# behind them, are the library's only record-taking doors (census by reading every exported module's
+# `graphSubject { kind?; } { nodes; perLabel; }`, `fromGraph` (the same two steps with `materializeIr`
+# behind them), `verdicts { model; declarations; }` and `diff { before; after; }` are the library's only record-taking doors (census by reading every exported module's
 # every argument position: `materializeIr` takes the subject record and refuses its own missing fields by
 # name; `selectIr`, `parseSql`/`tokenize`, `compile`, `checkQuery`, `evalQuery`/`astToSelector`, `json` and
 # `mkInspector` are positional; `mermaid` and `dot` take a closed options step first). The options step is closed; the graph record behind it
@@ -37,6 +37,9 @@ let
     inherit (genInspect) graphSubject fromGraph;
   };
   perDoor = f: builtins.mapAttrs f doors;
+  readings = {
+    inherit (genInspect) verdicts diff;
+  };
   renderers = {
     inherit (genInspect.render) mermaid dot;
   };
@@ -181,6 +184,43 @@ in
         [ "node" ]
         [ "node" ]
       ];
+    };
+
+    # ── `verdicts` AND `diff`: one closed record, refused at its application ──
+    test-the-two-readings-publish-their-contracts = {
+      expr = builtins.mapAttrs (_: d: {
+        inherit (d.__contract) optional open required;
+      }) readings;
+      expected = {
+        verdicts = {
+          optional = [ ];
+          open = false;
+          required = [
+            "model"
+            "declarations"
+          ];
+        };
+        diff = {
+          optional = [ ];
+          open = false;
+          required = [
+            "before"
+            "after"
+          ];
+        };
+      };
+    };
+    test-the-two-readings-refuse-an-unknown-and-a-missing-argument = {
+      expr = builtins.mapAttrs (_: d: {
+        unknown = refusesAtApplication (d {
+          ${stranger} = 1;
+        });
+        missing = refusesAtApplication (d { });
+      }) readings;
+      expected = builtins.mapAttrs (_: _: {
+        unknown = true;
+        missing = true;
+      }) readings;
     };
 
     # ── THE RENDERERS' OPTIONS STEP: closed, refused at `render.<r> opts`'s WHNF ──

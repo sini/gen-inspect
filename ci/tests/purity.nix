@@ -146,6 +146,7 @@ in
       expected = [
         "lib/compile.nix"
         "lib/default.nix"
+        "lib/diff.nix"
         "lib/door.nix"
         "lib/executor.nix"
         "lib/extras.nix"
@@ -154,6 +155,7 @@ in
         "lib/render.nix"
         "lib/select.nix"
         "lib/sql.nix"
+        "lib/verdicts.nix"
         "flake.nix"
         "default.nix"
       ];

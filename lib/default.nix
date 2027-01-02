@@ -70,6 +70,14 @@ let
     inherit (executor) qualifierOf;
   };
   render = import ./render.nix { inherit lib; };
+  verdicts = import ./verdicts.nix {
+    inherit lib program;
+    inherit (materialize) witnesses;
+  };
+  differ = import ./diff.nix {
+    inherit lib;
+    inherit (materialize) keyOf;
+  };
   inspector = import ./inspector.nix {
     inherit
       lib
@@ -106,6 +114,11 @@ in
   render = {
     inherit (render) mermaid dot json;
   };
+
+  # ── THE TWO READINGS THAT ANSWER WITHOUT AN INSPECTOR — a solved model atom by atom, and two IRs
+  # against each other ──
+  inherit (verdicts) verdicts;
+  inherit (differ) diff;
 
   # ── THE CONSUMER'S ENTRY ──
   inherit (inspector) mkInspector fromGraph;

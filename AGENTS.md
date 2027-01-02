@@ -18,6 +18,7 @@ so an APPLIED output here would abort every hub evaluation with `attempt to call
   "astToSelector",
   "checkQuery",
   "compile",
+  "diff",
   "evalQuery",
   "evalWitnessed",
   "fromGraph",
@@ -28,7 +29,8 @@ so an APPLIED output here would abort every hub evaluation with `attempt to call
   "render",
   "reservedNames",
   "selectIr",
-  "tokenize"
+  "tokenize",
+  "verdicts"
 ]
 ```
 
@@ -36,9 +38,9 @@ so an APPLIED output here would abort every hub evaluation with `attempt to call
 
 **Argument shapes** (options first and closed, configuration before the subject,
 the subject last). `graphSubject { kind ? "vertex"; } { nodes; perLabel; }` and `fromGraph` (the same
-two steps, materialized) are the only record-taking doors: the options step is closed, and the graph
-record is open (an extra field is admitted) but refuses `kind` by name when it is given there instead
-of the options (`ci/tests/doors.nix`). The rest are positional: `compile ast ir`, `checkQuery ast ir`,
+two steps, materialized) take a closed options step and an open graph record (an extra field is
+admitted), which refuses `kind` by name when it is given there instead of the options. `verdicts { model; declarations; } atoms` and `diff { before; after; }` take one closed record. These four are
+the record-taking doors (`ci/tests/doors.nix`). The rest are positional: `compile ast ir`, `checkQuery ast ir`,
 `evalQuery ast tables`, `selectIr genSelect selector ir`, `astToSelector aliases expr`, `materializeIr subject`, `mkInspector subject`, `parseSql text`, `tokenize text` and `render.json ir`. `render.mermaid` and `render.dot` take a closed options set
 first, `render.<r> { direction?; shapeOf?; labelOf?; nest?; } ir` (`{ }` is the default picture), so
 the positional `render.<r> ir` is refused by name.
@@ -67,6 +69,12 @@ the positional `render.<r> ir` is refused by name.
   program, not a false set, so it is ordered and limited like any table; `i.query` refuses it (no key
   derives it) and an IR′ carries none (defaulted, reversible). A register kind named `edge`, `withdrawn`, `adjudication` or
   `reaches` is refused by name.
+- **`verdicts.nix`** — one record per asked atom of a gen-program result record: `true`, `false`,
+  `undefined` or `withheld`, read off `resolve`'s flag and the model's partitions, never `included`.
+  Derivations are `materialize.nix`'s `witnesses` over the atom's own model rules; node ids come from
+  declarations whose rule is in the model. It builds no IR, so it answers where `ruleEdges` refuses.
+- **`diff.nix`** — membership and recorded origin between two IRs, by identity. It forces each
+  operand's `origins`, where `materializeIr`'s refusals live, and catches nothing.
 - **`extras.nix`** — gen-prelude plus the seven names the copied parser needs. **Not nixpkgs `lib`.**
 - **`sql.nix`** / **`executor.nix`** — COPIES from `gen-scope/examples/sql-schema` at gen-scope
   `675d9f3`, each with an origin header naming the source md5 and the whole diff. An example is not

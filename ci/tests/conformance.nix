@@ -213,7 +213,7 @@ in
         rootFlakeScanned = builtins.any (s: s.name == "flake.nix") sources;
       };
       expected = {
-        libFiles = 10;
+        libFiles = 12;
         ciFilesScanned = true;
         exampleFilesScanned = true;
         rootFlakeScanned = true;
